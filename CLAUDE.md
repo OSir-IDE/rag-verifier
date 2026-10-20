@@ -27,18 +27,20 @@ Il rapporto non deve giudicare i risultati: deve dire cosa è dimostrato dal cod
 ## Compito 2 — miglioramenti (AUDIT.md approvato; un passo alla volta, fermati dopo ciascuno e aspetta il via di Orfeo)
 
 Ordine di lavoro, un commit per modifica coerente, ogni correzione con un test che prima la riproduce:
-1. **Test veri.** Funzioni `test_*` con `assert`, un verificatore di relazione finto al posto di Qwen, nessuna GPU. I test che
-   usano la GPU vanno marcati `gpu` e saltati di default. `import rag_verifier` non deve caricare torch (import pigro).
+1. **Test veri. FATTO** (commit 860124f, a260f6f, 582dee6, 690dbd3): import pigro, test del nucleo con `assert`, test della pipeline
+   con verificatore finto, test GPU marcati `gpu` e saltati di default.
 2. **Bug dimostrati dall'audit (§6.4)**, uno per commit: polarità per sottostringa, valori multipli nell'evidenza,
    `mask_anchor` che solleva `ValueError`, "networking" mascherato, date lette come punteggi, "not fully available".
+   Per ogni bug: prima un test che descrive il comportamento corretto e fallisce (`xfail(strict=True)`), poi la correzione
+   che toglie l'`xfail`. Nessun test deve cristallizzare un comportamento sbagliato.
 3. **Collegare `symbolic_hardened.py` alla pipeline** solo dopo aver mostrato che non cambia le predizioni sull'holdout
    (replay fatto da Orfeo con i dati del C1, che tu non vedi): proponi come verificarlo, non assumere l'equivalenza.
 4. **Pacchetto e riproducibilità**: `pyproject.toml`, versione unica, `revision` fissata per i due modelli di Hugging Face,
    README onesto (limiti: solo ancore, solo inglese; nessun numero attribuito a questo codice finché non è riprodotto).
 5. **Valutazione**: ablazione ranker / Qwen / simbolico e nuovo insieme di test mai visto (vedi regole sui risultati).
 
-Comandi di test: **mai** `python -m pytest -q` senza argomenti finché i test GPU non sono marcati (carica Qwen in raccolta).
-Per il nucleo senza GPU: `python -m pytest -q tests/test_rag_verifier_core.py`. I test GPU solo su richiesta di Orfeo.
+Comandi di test: `python -m pytest -q` è sicuro (39 test senza GPU; i 7 test `gpu` sono esclusi da `addopts`).
+I test GPU (`-m gpu`) solo su richiesta di Orfeo, dopo aver controllato che il C1 non stia girando e che Ollama non occupi la VRAM.
 
 ## Regole sui risultati (non negoziabili)
 
