@@ -1,0 +1,273 @@
+# Preregistrazione — valutazione di rag_verifier v0.2.0 (BOZZA)
+
+Stato: **bozza da approvare**. Diventa vincolante quando Orfeo la approva e viene committata; da quel momento ogni
+modifica è un emendamento datato in fondo al documento, con il motivo, e va fatta **prima** di generare l'insieme
+holdout. Nessun dato di questo insieme esiste ancora.
+
+## 1. Obiettivo
+
+Stimare, su un insieme nuovo e mai visto, costruito da documenti reali pubblici:
+
+1. l'accuratezza della pipeline v0.2.0 (tag `v0.2.0`, revision dei modelli in `rag_verifier/config.py`) sui claim
+   **nel suo ambito**, cioè con una delle quattro ancore numeriche (punteggio X/Y, intervallo k, KiB, token). La
+   polarità è trattata a parte (§4.2);
+2. il contributo di ciascun componente (ranker, filtro di relazione Qwen, confronto simbolico) con un'ablazione;
+3. il comportamento sui claim **fuori ambito**, sui claim **parafrasati** e sulla **polarità**, riportato a parte e mai
+   sommato al punto 1.
+
+Non è un obiettivo confrontare questi numeri con i risultati storici di v0.1: insiemi, codice e costruzione sono diversi.
+
+## 2. Development, holdout vero, post-holdout
+
+| Categoria | Cosa contiene | Uso consentito |
+|---|---|---|
+| **Development** | tutto ciò che esiste oggi (insiemi sintetici storici, fixture dei test, `A_V2`, replay), più il **pilota di fattibilità** (§4.4), generato con lo stesso generatore da documenti **diversi** da quelli dell'holdout | debug del generatore e degli script, scrittura dei prompt di Qwen diretto e del parafrasatore, stima della resa; nessun numero riportato come risultato |
+| **Holdout vero** | l'insieme nuovo descritto in §4, generato **dopo** il congelamento (§7) | una sola esecuzione per braccio; nessuna modifica a codice, prompt, soglie o generatore dopo averlo visto |
+| **Post-holdout** | qualsiasi analisi fatta dopo aver visto i risultati dell'holdout | solo descrittiva; ogni modifica che ne deriva produce una nuova versione, che richiede un nuovo holdout |
+
+**Regola procedurale.**
+- L'holdout viene generato da Orfeo nella cartella `data/`, ed è Orfeo a eseguire le braccia e l'analisi.
+- Claude scrive e testa generatore e script solo su dati di development, non legge `data/` e riceve solo aggregati:
+  conteggi, metriche, intervalli, numero di casi discordanti.
+- Nessuno guarda claim, evidenze o etichette dell'holdout prima delle esecuzioni, tranne il controllo a campione di
+  Orfeo in §7.3, che avviene **prima** di eseguire qualsiasi braccio.
+
+## 3. Ipotesi
+
+Tutte bilaterali: i risultati storici di v0.1 non giustificano una direzione attesa.
+
+- **H1 (primaria, confermativa).** Sui claim nell'ambito, l'accuratezza a 4 etichette della pipeline (A1) differisce
+  da quella di Qwen diretto (A2).
+- **H2 (secondaria).** Il filtro di relazione cambia l'accuratezza: A1 contro A3.
+- **H3 (secondaria).** La selezione del ranker cambia l'accuratezza in assenza del filtro: A3 contro A4.
+- **H4 (descrittiva).** Tasso di verdetti decisivi sbagliati: tra i claim con etichetta `neutral` (denominatore), la
+  quota classificata `entailment`, `contradiction` o `conflict`, per A1 e A2.
+  - È dichiarata descrittiva per bassa potenza: i claim neutral sono circa il 30% dell'insieme.
+  - Si riportano tassi, intervalli di Wilson e casi discordanti, senza test confermativo.
+
+Un risultato non significativo **non** sarà presentato come equivalenza.
+
+## 4. Struttura del nuovo insieme
+
+### 4.1 Documenti sorgente
+
+- **Tipi**: release notes, documentazione tecnica e model card, in inglese.
+- **Licenza permissiva verificata per ogni file** (es. MIT, Apache-2.0, BSD, CC BY); se manca o non è chiara, il file è
+  escluso.
+- **Data**: pubblicati dal 2025-01-01 in poi.
+- **Varietà**: almeno 3 organizzazioni diverse e almeno 20 documenti.
+- **Esclusi**: dataset di terzi (RefNLI, AmbiFC, VitaminC e simili), documenti usati in development o nel pilota,
+  qualsiasi materiale del C1.
+- **La lista concreta la fissa Orfeo prima di vedere i claim.** Per ogni documento si salvano URL, data di accesso,
+  licenza e SHA-256 del testo.
+
+### 4.2 Unità e strati
+
+Unità di analisi: il claim, con un pool fisso di **5 evidenze** (così il ranker con `top_k=3` deve davvero scegliere).
+Al massimo **15 claim per documento**, contando tutti gli strati.
+
+**Strati nell'ambito**, che concorrono a n e al test primario. Le ancore sono solo quelle numeriche: punteggio,
+intervallo k, KiB, token.
+
+| Strato | Costruzione | Etichetta |
+|---|---|---|
+| Entailment | claim = frase sorgente E (valore invariato); E nel pool | `entailment` |
+| Contradiction | claim = E con il valore dell'ancora cambiato da un operatore controllato (§8); E nel pool | `contradiction` |
+| Neutral, soggetto sbagliato | claim = E con il soggetto sostituito da un altro soggetto dello stesso documento; nel pool nessuna frase su quel soggetto con un valore dello stesso tipo | `neutral` |
+| Neutral, slot assente | claim = E; E **rimossa** dal pool, restano frasi sullo stesso argomento senza il valore | `neutral` |
+| Conflict | claim = E; nel pool E e una copia E′ con valore diverso (evidenza **sintetica** inserita) | `conflict` |
+
+Il resto del pool: distrattori dello stesso documento, scelti con il seed, preferendo frasi con un valore dello stesso
+tipo ma un soggetto diverso (negativi difficili).
+
+**Strati separati**, che **non** entrano in n né nel test primario e sono analizzati ciascuno a parte:
+
+| Strato | Costruzione | Dimensione |
+|---|---|---|
+| **Fuori ambito** | frasi con quantità non coperte dalle ancore (percentuali, MB/GB, date, latenze in ms, nomi), stesse costruzioni | ≥ 50 |
+| **Parafrasato** | claim degli strati nell'ambito riscritti da **Mistral-7B-Instruct-v0.3**, un modello diverso da Qwen, con etichetta ereditata | ≥ 50 |
+| **Polarità (sintetico)** | frasi di stato reali, con la polarità invertita da coppie di frasi derivate dalla stessa lista del codice; l'insieme è quindi circolare per costruzione | tutte quelle prodotte, riportate con la loro numerosità |
+
+**Strato parafrasato:**
+- la revision del modello e il prompt si fissano al congelamento; decodifica greedy;
+- **controllo automatico**: il valore dell'ancora, letto dal rilevatore del generatore, deve restare identico; se cambia
+  o sparisce, il claim viene escluso e il motivo registrato;
+- **controllo manuale di Orfeo su 20 claim** estratti con il seed, per verificare che il senso non sia cambiato.
+
+### 4.3 Dimensione
+
+- **Nell'ambito**: n si decide al congelamento in base alla resa del pilota (§4.4): **300 se possibile, altrimenti
+  150**. Gli strati sono bilanciati per etichetta (con n = 300, indicativamente 70 entailment, 70 contradiction,
+  50 + 50 neutral, 60 conflict; con n = 150 la metà).
+- Con il massimo di 15 claim per documento, n = 300 richiede più di 20 documenti nella lista, dato che i claim degli
+  strati separati occupano parte dei 15.
+- Per tipo di ancora si riportano i conteggi reali. Se un tipo ha meno di 10 claim, i suoi risultati sono solo
+  descrittivi. Anche la scarsità è un risultato, perché misura la copertura.
+- **Cosa permettono 150 e 300** (calcolo, non stima):
+  - intervallo al 95% su un'accuratezza intorno all'80%: circa ±6,4 punti con n = 150, ±4,5 con n = 300;
+  - McNemar esatto bilaterale: con 22 casi discordanti serve uno sbilanciamento di almeno 17 a 5 per p < 0,05.
+
+### 4.4 Pilota di fattibilità (development)
+
+- Si esegue sui documenti del pilota, scelti con gli stessi criteri di §4.1 ma **diversi** da quelli dell'holdout.
+- Si contano le **frasi candidate per tipo di ancora** (punteggio, intervallo k, KiB, token, polarità, fuori ambito) e
+  la resa per documento dopo i controlli automatici.
+- Dalla resa media si stima n_proiettato = resa per documento × documenti nella lista dell'holdout, tenendo conto del
+  massimo di 15 claim per documento.
+- **Regola decisa ora**:
+  1. se n_proiettato ≥ 300 → n = 300;
+  2. se 150 ≤ n_proiettato < 300 → n = 150;
+  3. se n_proiettato < 150 → Orfeo può estendere **una volta** la lista dei documenti, con gli stessi criteri e prima di
+     vedere i claim, poi si ricalcola. Se resta sotto 150, l'holdout non si costruisce e si riporta che le quattro
+     ancore numeriche sono troppo rare nelle fonti scelte. Anche questo è un risultato.
+- I conteggi del pilota si riportano come development, insieme alla decisione presa.
+
+## 5. Braccia dell'ablazione
+
+Tutte sugli stessi claim e sugli stessi pool, con le revision dei modelli in `config.py` e decodifica greedy.
+
+| Braccio | Ranker | Filtro di relazione | Confronto simbolico | Note |
+|---|---|---|---|---|
+| **A1 pipeline** | CrossEncoder, top-3 | Qwen (`QwenRelationVerifier`) | sì | v0.2.0 così com'è |
+| **A2 Qwen diretto** | CrossEncoder, top-3 | — | — | Qwen2.5-7B riceve claim e le 3 evidenze e risponde con una delle 4 etichette; prompt nuovo, scritto e provato solo sul pilota, congelato in §7 |
+| **A3 senza filtro Qwen (ranker + simbolico)** | CrossEncoder, top-3 | nessuno (`relation_match` sempre vero) | sì | misura cosa fa la selezione del ranker senza Qwen |
+| **A4 solo simbolico** | nessuno (tutte e 5 le evidenze) | nessuno | sì | misura il confronto simbolico da solo |
+
+**Output di Qwen diretto.**
+- Una sola generazione per claim, senza tentativi ripetuti.
+- L'etichetta si estrae con una regola fissata al congelamento: un oggetto JSON con una delle 4 etichette, oppure
+  l'etichetta come parola isolata.
+- Ogni output **non interpretabile** conta come **errore** e il loro numero viene riportato.
+
+Riferimenti senza test statistico: classe maggioritaria e "sempre neutral".
+
+## 6. Metriche e test statistici
+
+- **Primaria**: accuratezza a **4 etichette** sui claim nell'ambito; confronto A1 contro A2 con **McNemar esatto
+  appaiato**, bilaterale, α = 0,05. È l'unico test confermativo, per un'ipotesi di superiorità bilaterale; nessun test
+  di non inferiorità.
+- **Secondarie** (H2, H3): McNemar esatto appaiato, con correzione di Holm sulle due.
+- **H4**: descrittiva (§3).
+- **Intervalli di confidenza**:
+  - Wilson al 95% per ogni accuratezza e per i tassi di H4;
+  - per le differenze appaiate, bootstrap a cluster per documento (10 000 ricampionamenti, seed fissato), come
+    controllo di sensibilità sulla dipendenza tra claim dello stesso documento.
+- **3 etichette (solo descrittiva)**: la stessa analisi con `conflict` accorpato a `contradiction`.
+- **Descrittive**: matrice di confusione, precisione/recall per classe, macro-F1, risultati per strato, per operatore e
+  per tipo di ancora.
+- **Strati separati**, ciascuno descrittivo:
+  - fuori ambito: copertura, cioè la quota di `neutral` della pipeline, attesa vicino al 100% per costruzione; etichette
+    di Qwen diretto;
+  - parafrasato: accuratezza per braccio, confrontata descrittivamente con gli stessi claim non parafrasati;
+  - polarità: accuratezza per braccio, con la nota sulla circolarità.
+- Ogni braccio viene riportato con tutte le metriche, qualunque sia il risultato.
+
+## 7. Criteri decisi in anticipo
+
+### 7.1 Cosa si congela prima di generare l'holdout
+
+Commit e tag dedicati che contengono:
+- il codice del pacchetto (`v0.2.0`, oppure una `v0.2.x` se servono correzioni trovate sul pilota);
+- il generatore (§8) e gli script di esecuzione e analisi;
+- il prompt di Qwen diretto e la regola di estrazione dell'etichetta;
+- il prompt del parafrasatore e la revision di Mistral-7B-Instruct-v0.3;
+- la lista dei documenti (fissata da Orfeo), il seed, n (§4.4) e gli strati;
+- questo documento.
+
+All'atto della generazione si salvano lo SHA-256 dei file dell'holdout e il manifest (§8).
+
+### 7.2 Regole di decisione
+
+- "La pipeline è migliore di Qwen diretto" **solo se** il McNemar primario dà p < 0,05 e la differenza è a favore di A1.
+  Simmetricamente per il contrario.
+- Altrimenti il risultato è "**differenza non dimostrata**", riportato con intervallo di confidenza e numero di casi
+  discordanti.
+
+### 7.3 Controllo di qualità ed esclusioni
+
+- Esclusioni **solo** per controlli automatici definiti prima:
+  - frase non trovata;
+  - operatore non applicabile;
+  - valore perturbato uguale all'originale;
+  - pool con meno di 5 evidenze;
+  - per lo strato parafrasato, valore dell'ancora cambiato.
+- **Controllo a campione stratificato da parte di Orfeo**, prima di eseguire qualsiasi braccio:
+  - almeno 5 claim per ogni combinazione di strato e operatore, estratti con il seed, più i 20 claim parafrasati di
+    §4.2;
+  - si verifica che l'etichetta di costruzione sia corretta.
+- Se più del 10% del campione è sbagliato:
+  - si corregge il generatore e si rigenera **una sola volta**, con un seed nuovo (nessun braccio è stato ancora
+    eseguito);
+  - se anche dopo la rigenerazione il campione supera il 10% di errori, l'holdout non si esegue e si riporta il motivo.
+- Il numero di errori trovati va comunque riportato.
+- Dopo la prima esecuzione nessuna esclusione aggiuntiva, nessuna rigenerazione, nessuna modifica.
+
+### 7.4 Esecuzione
+
+- Esecuzione e analisi le fa Orfeo (§2).
+- Un'esecuzione per braccio, un modello alla volta sulla GPU (Qwen, Mistral e CrossEncoder mai insieme), mai in
+  contemporanea con i run del C1.
+- Si registrano ambiente (versioni da `requirements_snapshot`), revision e tempi.
+
+## 8. Generatore di perturbazioni riproducibile
+
+- **Input**: la lista congelata dei documenti (testo salvato, SHA-256 verificato), il seed e la configurazione degli
+  strati.
+- **Indipendenza dal codice valutato**: frasi candidate e tipo di quantità si riconoscono con un rilevatore proprio del
+  generatore, **non** con `parsing.py`; altrimenti l'insieme conterrebbe solo i formati che la pipeline già riconosce.
+  L'unica eccezione dichiarata è lo strato di polarità, separato proprio per questo (§4.2).
+- **Operatori** (con `random.Random(seed)`, mai con la casualità globale):
+  - punteggio X/Y: cambia X restando in [0, Y], diverso dall'originale;
+  - intervallo k: sposta uno o entrambi gli estremi di un passo scelto da un insieme fisso;
+  - KiB e token: moltiplica per un fattore da un insieme fisso (es. ×0,5, ×2, ×1,5), arrotondando al formato originale;
+  - polarità (solo strato separato): scambia la frase positiva con una negativa della coppia, e viceversa;
+  - soggetto sbagliato: sostituisce il sintagma soggetto con un altro dello stesso documento (il caso più fragile: lo
+    copre il controllo a campione);
+  - conflict: inserisce nel pool la copia E′ prodotta dall'operatore di contradiction;
+  - parafrasi: Mistral-7B-Instruct-v0.3 con prompt e revision fissati, decodifica greedy, poi il controllo automatico
+    sul valore dell'ancora.
+- **Massimo 15 claim per documento**, applicato con il seed.
+- **Output**:
+  - JSONL con `id`, `doc_id`, `strato`, `tipo_ancora`, `operatore`, `etichetta`, `claim`, il pool già mescolato con il
+    seed e la posizione della frase sorgente;
+  - un manifest con seed, hash git del generatore, hash dei documenti, revision dei modelli usati e SHA-256 dei file
+    prodotti.
+- **Riproducibilità verificata da un test**: stesso seed e stessi documenti producono file identici byte per byte;
+  seed diversi producono file diversi. Il test usa solo documenti di development. Il passo di parafrasi è
+  deterministico solo a parità di modello, revision e hardware, e questo va dichiarato.
+
+## 9. Limiti noti di questo disegno
+
+- **Artefatti di costruzione**: negli strati nell'ambito claim ed evidenza differiscono spesso per un solo valore, e
+  questo può favorire la pipeline. Lo strato parafrasato serve a misurarlo in parte, ma è analizzato a parte e le sue
+  etichette sono meno certe.
+- **Nessun annotatore**: le etichette vengono dalla costruzione, il controllo umano è a campione e lo fa la stessa
+  persona che ha progettato il sistema.
+- **Evidenza sintetica nel conflict**: E′ è generata, non reale.
+- **Polarità circolare**: per questo è uno strato separato e fuori da n.
+- **Solo inglese**, come il sistema.
+- **Dipendenza tra claim dello stesso documento**: limitata dal massimo di 15 claim per documento e gestita con il
+  bootstrap a cluster, non eliminata.
+- **H4 a bassa potenza**: solo descrittiva.
+
+## 10. Decisioni prese (Orfeo, 2026-10-20)
+
+1. A3 resta com'è, rinominata "A3 senza filtro Qwen (ranker + simbolico)".
+2. Fonti: release notes, documentazione e model card con licenza permissiva verificata per file, dal 2025-01, almeno 3
+   organizzazioni, almeno 20 documenti, massimo 15 claim per documento; la lista concreta la fissa Orfeo prima di
+   vedere i claim.
+3. n deciso al congelamento in base alla resa del pilota: 300 se possibile, altrimenti 150 (regola in §4.4).
+4. Superiorità bilaterale, niente non inferiorità.
+5. Strato parafrasato sì, ≥ 50 claim, analizzato a parte, parafrasatore Mistral-7B-Instruct-v0.3, controllo
+   automatico del valore dell'ancora e controllo manuale su 20.
+6. Si riportano 4 etichette (primaria) e 3 etichette (solo descrittiva).
+
+Aggiunte: pilota di fattibilità con regola sulla resa (§4.4); polarità come strato sintetico separato (§4.2); controllo
+a campione stratificato con al massimo una rigenerazione (§7.3); H4 descrittiva con denominatore = claim neutral (§3);
+output non interpretabili di Qwen diretto contati come errore (§5); regola procedurale su `data/` (§2).
+
+**Da fissare al congelamento**: lista dei documenti, prompt di Qwen diretto, prompt e revision del parafrasatore, seed.
+
+## Emendamenti
+
+Nessuno.
