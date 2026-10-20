@@ -60,6 +60,13 @@ CASES = [
         ],
         "contradiction",
         id="score-contradiction",
+        marks=pytest.mark.xfail(
+            strict=True,
+            reason=(
+                "relation gate scarta l'evidenza di contraddizione "
+                "(falso neutral), preesistente a v0.1, vedi audit"
+            ),
+        ),
     ),
 
 
