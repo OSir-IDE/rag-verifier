@@ -114,6 +114,41 @@ def symbolic_verdict(
         }
 
 
+    # The target is one of several DISTINCT values: the
+    # sentence does not say which one fills the slot.
+    # (If no value matches, contradiction stays sound:
+    # the slot value is among them and differs.)
+    if (
+        target_value in evidence_values
+        and
+        len(
+            set(
+                evidence_values
+            )
+        )
+        > 1
+    ):
+
+        return {
+            "verdict":
+                "neutral",
+
+            "anchor_kind":
+                signature[
+                    "kind"
+                ],
+
+            "target_value":
+                target_value,
+
+            "evidence_values":
+                evidence_values,
+
+            "decision_stage":
+                "ambiguous_multiple_values",
+        }
+
+
     if target_value in evidence_values:
 
         return {

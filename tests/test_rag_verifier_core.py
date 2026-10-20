@@ -286,6 +286,54 @@ def test_independent_positive_phrase_is_still_counted():
 
 
 # ============================================================
+# MULTIPLE VALUES IN EVIDENCE (audit §6.4, bug 2)
+# ============================================================
+
+def test_target_among_several_distinct_values_is_ambiguous():
+
+    result = symbolic_verdict(
+        claim="The agent completed 7 out of 10 tool-use tasks.",
+        evidence=(
+            "The agent scored 5 out of 10 on tool-use tasks "
+            "and 7 out of 10 on browsing tasks."
+        ),
+        relation_match=True,
+    )
+
+    assert result["verdict"] == "neutral"
+    assert result["decision_stage"] == "ambiguous_multiple_values"
+
+
+def test_no_matching_value_among_several_is_still_contradiction():
+
+    result = symbolic_verdict(
+        claim="The agent completed 7 out of 10 tool-use tasks.",
+        evidence=(
+            "The agent scored 5 out of 10 on tool-use tasks "
+            "and 6 out of 10 on browsing tasks."
+        ),
+        relation_match=True,
+    )
+
+    assert result["verdict"] == "contradiction"
+    assert result["decision_stage"] == "symbolic_mismatch"
+
+
+def test_repeated_identical_value_is_not_ambiguous():
+
+    result = symbolic_verdict(
+        claim="The overhead was exactly 72 KiB per shard.",
+        evidence=(
+            "The overhead was 72 KiB per shard, "
+            "and 72 KiB again after the restart."
+        ),
+        relation_match=True,
+    )
+
+    assert result["verdict"] == "entailment"
+
+
+# ============================================================
 # MASKING
 # ============================================================
 
