@@ -8,7 +8,8 @@ Lingua: italiano con Orfeo (risposte, commenti, commit); README e docstring in i
 
 - `ranker.py`: CrossEncoder che ordina le evidenze.
 - `qwen_relation.py`, `relation.py`, `parsing.py`: relazione affidata a Qwen2.5-7B (4 bit, richiede CUDA) con parsing dell'output.
-- `symbolic.py`, `symbolic_hardened.py`: confronto simbolico su "ancore" (punteggi X/Y, intervalli k, KiB, token, polarità). Solo inglese.
+- `symbolic.py`: confronto simbolico su "ancore" (punteggi X/Y, intervalli k, KiB, token, polarità). Solo inglese.
+  (`symbolic_hardened.py` rimosso in 93dac5a, resta in git su e046cd1.)
 - `pipeline.py`: orchestrazione. `diagnostics.py`: diagnostica. `models.py`: strutture dati.
 - Test: `test_rag_verifier_core.py`, `test_rag_verifier_topk.py`, `test_rag_verifier_v1.py`.
 
@@ -33,8 +34,10 @@ Ordine di lavoro, un commit per modifica coerente, ogni correzione con un test c
    `mask_anchor` che solleva `ValueError`, "networking" mascherato, date lette come punteggi, "not fully available".
    Per ogni bug: prima un test che descrive il comportamento corretto e fallisce (`xfail(strict=True)`), poi la correzione
    che toglie l'`xfail`. Nessun test deve cristallizzare un comportamento sbagliato.
-3. **Collegare `symbolic_hardened.py` alla pipeline** solo dopo aver mostrato che non cambia le predizioni sull'holdout
-   (replay fatto da Orfeo con i dati del C1, che tu non vedi): proponi come verificarlo, non assumere l'equivalenza.
+3. **`symbolic_hardened.py`. FATTO** (commit af32b00, 93dac5a): Opzione A: rimosso symbolic_hardened.py dopo replay
+   descrittivo post-holdout (45 righe, solo top-1 per claim, 0 discordanze tra v0.1, attuale e hardened). Non copre le
+   evidenze in posizione 2-3 né l'aggregazione per claim. Il legame con la configurazione HIST originale non è
+   ricostruibile dal codice.
 4. **Pacchetto e riproducibilità**: `pyproject.toml`, versione unica, `revision` fissata per i due modelli di Hugging Face,
    README onesto (limiti: solo ancore, solo inglese; nessun numero attribuito a questo codice finché non è riprodotto).
 5. **Valutazione**: ablazione ranker / Qwen / simbolico e nuovo insieme di test mai visto (vedi regole sui risultati).
