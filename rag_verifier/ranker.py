@@ -10,7 +10,7 @@ class CrossEncoderRanker:
     Important:
         The score is used for RANKING.
 
-    V1 deliberately does not apply a hard factual
+    It deliberately does not apply a hard factual
     relevance threshold.
     """
 

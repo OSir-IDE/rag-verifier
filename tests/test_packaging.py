@@ -16,6 +16,16 @@ def test_pyproject_is_valid_and_packages_only_rag_verifier():
     assert config["tool"]["setuptools"]["packages"] == ["rag_verifier"]
 
 
+def test_version_is_read_from_package():
+
+    import rag_verifier
+
+    config = read_configuration(PYPROJECT, expand=True)
+
+    assert "version" in config["project"]["dynamic"]
+    assert config["project"]["version"] == rag_verifier.__version__
+
+
 def test_model_backends_are_an_optional_extra():
 
     config = read_configuration(PYPROJECT, expand=True)

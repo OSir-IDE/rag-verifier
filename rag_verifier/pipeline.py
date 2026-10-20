@@ -15,7 +15,7 @@ class RAGVerifier:
     """
     Reusable factual verification pipeline.
 
-    V1.1 architecture:
+    Architecture:
 
         claim
           |
