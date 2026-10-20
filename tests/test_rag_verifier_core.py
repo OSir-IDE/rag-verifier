@@ -250,6 +250,42 @@ def test_comparable_values_collects_all_values_of_kind():
 
 
 # ============================================================
+# POLARITY — negated phrases (audit §6.4, bug 1)
+# ============================================================
+
+def test_negated_positive_phrase_contradicts_positive_claim():
+
+    result = symbolic_verdict(
+        claim="The fused kernel was working in the tested runtime.",
+        evidence="The fused kernel was not working in the tested runtime.",
+        relation_match=True,
+    )
+
+    assert result["evidence_values"] == ["negative"]
+    assert result["verdict"] == "contradiction"
+
+
+def test_positive_phrase_inside_negative_phrase_is_not_counted():
+
+    values = comparable_values(
+        "The fused kernel was not working.",
+        {"kind": "polarity"},
+    )
+
+    assert values == ["negative"]
+
+
+def test_independent_positive_phrase_is_still_counted():
+
+    values = comparable_values(
+        "The CPU path failed but the GPU path was working.",
+        {"kind": "polarity"},
+    )
+
+    assert values == ["negative", "positive"]
+
+
+# ============================================================
 # MASKING
 # ============================================================
 

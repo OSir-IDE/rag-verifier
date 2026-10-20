@@ -322,6 +322,30 @@ def mask_anchor(
     )
 
 
+def _phrase_spans(
+    text,
+    phrases,
+):
+
+    return [
+        (
+            match.start(),
+            match.end(),
+        )
+
+        for phrase
+        in phrases
+
+        for match
+        in re.finditer(
+            re.escape(
+                phrase
+            ),
+            text,
+        )
+    ]
+
+
 def comparable_values(
     text,
     signature,
@@ -480,23 +504,40 @@ def comparable_values(
         lower = text.lower()
 
 
-        if any(
-            phrase in lower
+        negative_spans = _phrase_spans(
+            lower,
+            NEGATIVE_POLARITY_PHRASES,
+        )
 
-            for phrase
-            in NEGATIVE_POLARITY_PHRASES
-        ):
+
+        positive_spans = _phrase_spans(
+            lower,
+            POSITIVE_POLARITY_PHRASES,
+        )
+
+
+        if negative_spans:
 
             values.append(
                 "negative"
             )
 
 
+        # A positive phrase inside a negative one
+        # ("working" in "not working") is not a
+        # positive statement.
         if any(
-            phrase in lower
+            not any(
+                n_start <= p_start
+                and
+                p_end <= n_end
 
-            for phrase
-            in POSITIVE_POLARITY_PHRASES
+                for n_start, n_end
+                in negative_spans
+            )
+
+            for p_start, p_end
+            in positive_spans
         ):
 
             values.append(
