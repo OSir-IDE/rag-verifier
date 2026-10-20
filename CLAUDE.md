@@ -24,10 +24,21 @@ Produci un rapporto `AUDIT.md` che risponda, con riferimenti a file e righe:
 
 Il rapporto non deve giudicare i risultati: deve dire cosa è dimostrato dal codice e cosa no.
 
-## Compito 2 — miglioramenti (solo dopo l'approvazione dell'audit)
+## Compito 2 — miglioramenti (AUDIT.md approvato; un passo alla volta, fermati dopo ciascuno e aspetta il via di Orfeo)
 
-Proponi un elenco ordinato per impatto e rischio; non implementare nulla senza il via di Orfeo. Una modifica alla volta,
-un commit per modifica coerente, test verdi.
+Ordine di lavoro, un commit per modifica coerente, ogni correzione con un test che prima la riproduce:
+1. **Test veri.** Funzioni `test_*` con `assert`, un verificatore di relazione finto al posto di Qwen, nessuna GPU. I test che
+   usano la GPU vanno marcati `gpu` e saltati di default. `import rag_verifier` non deve caricare torch (import pigro).
+2. **Bug dimostrati dall'audit (§6.4)**, uno per commit: polarità per sottostringa, valori multipli nell'evidenza,
+   `mask_anchor` che solleva `ValueError`, "networking" mascherato, date lette come punteggi, "not fully available".
+3. **Collegare `symbolic_hardened.py` alla pipeline** solo dopo aver mostrato che non cambia le predizioni sull'holdout
+   (replay fatto da Orfeo con i dati del C1, che tu non vedi): proponi come verificarlo, non assumere l'equivalenza.
+4. **Pacchetto e riproducibilità**: `pyproject.toml`, versione unica, `revision` fissata per i due modelli di Hugging Face,
+   README onesto (limiti: solo ancore, solo inglese; nessun numero attribuito a questo codice finché non è riprodotto).
+5. **Valutazione**: ablazione ranker / Qwen / simbolico e nuovo insieme di test mai visto (vedi regole sui risultati).
+
+Comandi di test: **mai** `python -m pytest -q` senza argomenti finché i test GPU non sono marcati (carica Qwen in raccolta).
+Per il nucleo senza GPU: `python -m pytest -q tests/test_rag_verifier_core.py`. I test GPU solo su richiesta di Orfeo.
 
 ## Regole sui risultati (non negoziabili)
 
