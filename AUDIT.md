@@ -2,6 +2,13 @@
 
 Data: 2026-10-20. Audit in sola lettura: nessun file di codice modificato, nessun pacchetto installato, nessun modello caricato.
 
+> **Aggiornamento (Compito 2, passo 3).** `rag_verifier/symbolic_hardened.py` è stato rimosso dal repository: resta
+> l'unica implementazione `symbolic.py`. I riferimenti a quel file in questo rapporto (§1.2 punto 2, §3.1, §5.3, §6.4)
+> descrivono lo snapshot `e046cd1`, dove il file è ancora leggibile (`git show e046cd1:rag_verifier/symbolic_hardened.py`).
+> Il replay descrittivo post-holdout (`tools/replay_symbolic.py`, 45 righe a livello di evidenza) non ha mostrato
+> discordanze tra v0.1, l'implementazione attuale e hardened. Il legame con la configurazione HIST originale resta
+> non ricostruibile dal codice (§1.2 punto 9).
+
 ## Metodo e cosa è stato eseguito
 
 - Letti per intero: tutti i moduli in `rag_verifier/`, i tre file in `tests/`, `pytest.ini`, `.gitignore`,
