@@ -30,7 +30,8 @@ Il rapporto non deve giudicare i risultati: deve dire cosa è dimostrato dal cod
 Ordine di lavoro, un commit per modifica coerente, ogni correzione con un test che prima la riproduce:
 1. **Test veri. FATTO** (commit 860124f, a260f6f, 582dee6, 690dbd3): import pigro, test del nucleo con `assert`, test della pipeline
    con verificatore finto, test GPU marcati `gpu` e saltati di default.
-2. **Bug dimostrati dall'audit (§6.4)**, uno per commit: polarità per sottostringa, valori multipli nell'evidenza,
+2. **Bug dimostrati dall'audit (§6.4). FATTO** (commit 93c2e90, 78bbdb4, 2a5d29d, 53f8521, e5cffd5, 93564f2, fce3f4e),
+   uno per commit: polarità per sottostringa, valori multipli nell'evidenza,
    `mask_anchor` che solleva `ValueError`, "networking" mascherato, date lette come punteggi, "not fully available".
    Per ogni bug: prima un test che descrive il comportamento corretto e fallisce (`xfail(strict=True)`), poi la correzione
    che toglie l'`xfail`. Nessun test deve cristallizzare un comportamento sbagliato.
@@ -38,11 +39,15 @@ Ordine di lavoro, un commit per modifica coerente, ogni correzione con un test c
    descrittivo post-holdout (45 righe, solo top-1 per claim, 0 discordanze tra v0.1, attuale e hardened). Non copre le
    evidenze in posizione 2-3 né l'aggregazione per claim. Il legame con la configurazione HIST originale non è
    ricostruibile dal codice.
-4. **Pacchetto e riproducibilità**: `pyproject.toml`, versione unica, `revision` fissata per i due modelli di Hugging Face,
-   README onesto (limiti: solo ancore, solo inglese; nessun numero attribuito a questo codice finché non è riprodotto).
+4. **Pacchetto e riproducibilità. FATTO** (commit ec8c8d6, 9a8f8c8, 6280c90, fbda444): `pyproject.toml`, versione unica
+   0.2.0 in `rag_verifier.__version__`, `revision` fissate in `rag_verifier/config.py`, README onesto (limiti: solo ancore,
+   solo inglese; nessun numero attribuito a questo codice finché non è riprodotto).
 5. **Valutazione**: ablazione ranker / Qwen / simbolico e nuovo insieme di test mai visto (vedi regole sui risultati).
 
-Comandi di test: `python -m pytest -q` è sicuro (39 test senza GPU; i 7 test `gpu` sono esclusi da `addopts`).
+Versioni: il tag `v0.1` (e046cd1) è lo snapshot a cui si riferiscono i risultati sperimentali; il tag `v0.2.0` (fbda444)
+marca il codice corretto. I risultati sperimentali riguardano solo v0.1 e non sono riprodotti con v0.2.0.
+
+Comandi di test: `python -m pytest -q` è sicuro (87 test senza GPU; i 7 test `gpu` sono esclusi da `addopts`).
 I test GPU (`-m gpu`) solo su richiesta di Orfeo, dopo aver controllato che il C1 non stia girando e che Ollama non occupi la VRAM.
 
 ## Regole sui risultati (non negoziabili)
