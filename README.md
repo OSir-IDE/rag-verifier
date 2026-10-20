@@ -1,0 +1,160 @@
+# rag_verifier
+
+Checks a claim against retrieved evidence sentences and labels the relation as
+`entailment`, `contradiction`, `neutral` or `conflict`.
+
+Built for the LUISS course "AI Frontiers: Large Language Models". Version 0.2.0.
+
+> **About results.** The experimental results of this project concern v0.1
+> (commit `e046cd1`) and are not reproduced with this code. This README reports
+> no accuracy figures. Since v0.1 the symbolic comparison has changed (bug fixes
+> listed in `AUDIT.md` §6.4).
+
+## How it works
+
+For each claim, the pipeline (`RAGVerifier`):
+
+1. **Ranks** the evidence sentences with a CrossEncoder and keeps the top-k
+   (default 3). The score only orders the evidence: there is no relevance
+   threshold. Without a ranker, the input order is kept.
+2. **Extracts an anchor** from the claim: the specific value or status being
+   claimed. Five kinds are recognised: scores (`7/10`, `7 out of 10`), k-ranges
+   (`2k to 5k`), sizes in KiB, token counts (`8,192 tokens`) and polarity
+   (a fixed list of phrases such as `was usable` / `not usable`). A claim
+   without an anchor is `neutral` and no model is called.
+3. **Checks the relation** for each evidence sentence: the claim with the anchor
+   masked (`<ANCHOR>`) and the evidence go to a relation verifier, which only
+   decides whether the evidence talks about the same subject and attribute.
+   The default backend, `QwenRelationVerifier`, asks Qwen2.5-7B-Instruct
+   (4-bit, CUDA) three structured questions. It never compares values.
+4. **Compares values** deterministically (`symbolic.py`): if the relation holds
+   and the evidence states a value of the same kind, the claim is entailed when
+   the value matches and contradicted when it does not. Several distinct
+   values with the target among them give `neutral` (ambiguous).
+5. **Aggregates** the top-k: support only → `entailment`; contradiction only →
+   `contradiction`; both → `conflict`; neither → `neutral`. `conflict` comes
+   only from this step.
+
+## Limitations
+
+- **Anchors only.** Only claims with one of the five anchor kinds are verified;
+  everything else is `neutral`. If a claim has several anchors, only one is
+  checked. Values written in other formats (e.g. `72KB`, `seventy-two KiB`)
+  are not recognised.
+- **English only.** Polarity phrases, number words (`one` to `ten`), `out of`
+  and the prompts are English. Symbolic anchors such as `7/10` or `72 KiB` are
+  matched in any language, but non-English claims are untested.
+- **Role inversion is not detected.** Nothing in the code checks argument roles
+  ("A beat B" vs "B beat A"); catching it depends entirely on the relation
+  verifier's judgement of the subject, and no test covers it.
+- **Synthetic data.** The claims and evidence used during development were
+  synthetic and designed by the same person who wrote the rules, so the rules
+  (phrase lists, anchor kinds, prompt examples) may fit that data better than
+  real text.
+- **Hand-written rules.** Polarity is a closed list of phrases; negation is
+  recognised only right before a listed phrase (`not`, `never`, `n't`).
+- **Hardware.** `QwenRelationVerifier` requires CUDA (4-bit quantisation via
+  bitsandbytes); the GPU tests refuse to start with less than 5.6 GiB of free
+  VRAM.
+
+## Installation
+
+```bash
+pip install -e .
+```
+
+installs the symbolic core and the pipeline with no third-party dependencies.
+For the model backends and the tests:
+
+```bash
+pip install -e ".[models,dev]"
+```
+
+On a CUDA machine install the matching PyTorch wheel first (see pytorch.org).
+The versions this code was tested with are in `requirements_snapshot.txt`.
+
+## Usage
+
+Without models, with your own relation verifier:
+
+```python
+from rag_verifier import RAGVerifier
+from rag_verifier.relation import RelationDecision, RelationVerifier
+
+
+class SameRelation(RelationVerifier):
+
+    def verify(self, masked_claim, evidence, anchor_kind):
+        return RelationDecision(relation_match=True, label="same_relation")
+
+
+verifier = RAGVerifier(relation_verifier=SameRelation())
+
+result = verifier.verify(
+    "The checkpoint-index overhead was exactly 72 KiB per shard.",
+    ["Checkpoint-index metadata consumed 56 KiB per shard."],
+)
+
+print(result.verdict)  # contradiction
+```
+
+With the default backends (needs the `models` extra and CUDA):
+
+```python
+from rag_verifier import CrossEncoderRanker, QwenRelationVerifier, RAGVerifier
+
+with QwenRelationVerifier() as relation:
+    verifier = RAGVerifier(
+        relation_verifier=relation,
+        evidence_ranker=CrossEncoderRanker(device="cpu"),
+        top_k=3,
+    )
+    result = verifier.verify(claim, evidence_sentences)
+```
+
+`result.metadata["evidence_results"]` holds the per-evidence decisions;
+`rag_verifier.trace_verification_result` flattens them for inspection.
+
+## Models and revisions
+
+| Role | Model | Revision used by this version of the code |
+|---|---|---|
+| Ranker | `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1` | `1427fd652930e4ba29e8149678df786c240d8825` |
+| Relation verifier | `Qwen/Qwen2.5-7B-Instruct` | `a09a35458c702b33eeacc393d103063234e8bc28` |
+
+The defaults live in `rag_verifier/config.py`. Pass `revision=` (and
+`model_name=`) to `CrossEncoderRanker` or `QwenRelationVerifier` to override
+them; a different `model_name` without `revision` uses that repository's
+default branch.
+
+## Tests
+
+```bash
+python -m pytest -q
+```
+
+runs the tests that need no GPU (a scripted relation verifier replaces Qwen).
+Tests that load the real models are marked `gpu` and skipped by default:
+
+```bash
+python -m pytest -q -m gpu
+```
+
+They load the CrossEncoder (CPU) and Qwen (CUDA) once per session. One case
+(`score-contradiction`) is marked `xfail`: the relation gate discards the
+contradicting evidence, a behaviour already present in v0.1.
+
+## Repository layout
+
+| Path | Content |
+|---|---|
+| `rag_verifier/pipeline.py` | `RAGVerifier`: ranking, per-evidence verification, aggregation |
+| `rag_verifier/parsing.py` | anchor extraction, masking, value extraction |
+| `rag_verifier/symbolic.py` | deterministic value comparison |
+| `rag_verifier/relation.py` | `RelationVerifier` interface |
+| `rag_verifier/qwen_relation.py` | Qwen relation backend |
+| `rag_verifier/ranker.py` | CrossEncoder ranker |
+| `rag_verifier/config.py` | default models and pinned revisions |
+| `rag_verifier/diagnostics.py` | flat traces of per-evidence decisions |
+| `tools/replay_symbolic.py` | replays recorded relation decisions through the v0.1, current and removed `symbolic_hardened` comparisons (old ones read from git) |
+| `AUDIT.md` | code audit of v0.1 (in Italian) |
