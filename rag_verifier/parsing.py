@@ -289,10 +289,21 @@ def mask_anchor(
     ]
 
 
-    match = re.search(
+    # The surface comes from the whitespace-normalized
+    # claim, so any whitespace run in the original claim
+    # must match a single space in the surface.
+    pattern = r"\s+".join(
         re.escape(
-            surface
-        ),
+            token
+        )
+
+        for token
+        in surface.split()
+    )
+
+
+    match = re.search(
+        pattern,
 
         claim,
 

@@ -316,6 +316,23 @@ def test_relation_verifier_receives_masked_claim_and_anchor_kind():
     assert result.metadata["relation_metadata"] == {"fake": True}
 
 
+def test_irregular_whitespace_in_anchor_does_not_crash_verify():
+
+    relation = FakeRelationVerifier(accepted=[KIB_SUPPORT])
+    verifier = RAGVerifier(relation)
+
+    result = verifier.verify(
+        "The checkpoint-index memory overhead was exactly 72  KiB per shard.",
+        [KIB_SUPPORT],
+    )
+
+    assert result.verdict == "entailment"
+    assert relation.calls[0]["masked_claim"] == (
+        "The checkpoint-index memory overhead "
+        "was exactly <ANCHOR> per shard."
+    )
+
+
 # ============================================================
 # RANKING AND TOP-K
 # ============================================================

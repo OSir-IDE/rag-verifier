@@ -353,3 +353,33 @@ def test_mask_anchor_replaces_surface():
         "The checkpoint-index memory overhead "
         "was exactly <ANCHOR> per shard."
     )
+
+
+@pytest.mark.parametrize(
+    "claim, expected",
+    [
+        (
+            "The agent completed 7 out  of 10 tasks.",
+            "The agent completed <ANCHOR> tasks.",
+        ),
+        (
+            "The agent completed 7 out\nof 10 tasks.",
+            "The agent completed <ANCHOR> tasks.",
+        ),
+    ],
+)
+def test_mask_anchor_tolerates_irregular_whitespace(
+    claim,
+    expected,
+):
+
+    assert mask_anchor(claim, extract_anchor(claim)) == expected
+
+
+def test_mask_anchor_raises_when_surface_is_absent():
+
+    with pytest.raises(ValueError):
+        mask_anchor(
+            "The agent completed some tasks.",
+            {"kind": "score", "surface": "7 out of 10", "value": (7, 10)},
+        )
