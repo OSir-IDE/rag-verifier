@@ -79,6 +79,21 @@ def parse_number(text):
         return None
 
 
+def _phrase_pattern(phrase):
+
+    # Whole-phrase match: "working" must not match
+    # inside "networking".
+    return (
+        r"(?<!\w)"
+        +
+        re.escape(
+            phrase
+        )
+        +
+        r"(?!\w)"
+    )
+
+
 def extract_anchor(text):
 
     text = normalize_space(
@@ -244,7 +259,12 @@ def extract_anchor(text):
         NEGATIVE_POLARITY_PHRASES
     ):
 
-        if phrase in lower:
+        if re.search(
+            _phrase_pattern(
+                phrase
+            ),
+            lower,
+        ):
 
             return {
                 "kind":
@@ -262,7 +282,12 @@ def extract_anchor(text):
         POSITIVE_POLARITY_PHRASES
     ):
 
-        if phrase in lower:
+        if re.search(
+            _phrase_pattern(
+                phrase
+            ),
+            lower,
+        ):
 
             return {
                 "kind":
@@ -300,6 +325,19 @@ def mask_anchor(
         for token
         in surface.split()
     )
+
+
+    if signature[
+        "kind"
+    ] == "polarity":
+
+        pattern = (
+            r"(?<!\w)"
+            +
+            pattern
+            +
+            r"(?!\w)"
+        )
 
 
     match = re.search(
@@ -349,7 +387,7 @@ def _phrase_spans(
 
         for match
         in re.finditer(
-            re.escape(
+            _phrase_pattern(
                 phrase
             ),
             text,

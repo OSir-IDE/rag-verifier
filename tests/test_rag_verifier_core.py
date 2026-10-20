@@ -275,6 +275,42 @@ def test_positive_phrase_inside_negative_phrase_is_not_counted():
     assert values == ["negative"]
 
 
+def test_polarity_phrase_inside_a_word_is_not_an_anchor():
+
+    assert extract_anchor("The networking stack was rebuilt.") is None
+
+
+def test_polarity_phrase_inside_a_word_is_not_a_value():
+
+    values = comparable_values(
+        "The networking stack failed.",
+        {"kind": "polarity"},
+    )
+
+    assert values == ["negative"]
+
+
+@pytest.mark.parametrize(
+    "claim, expected",
+    [
+        (
+            "The networking path succeeded.",
+            "The networking path <ANCHOR>.",
+        ),
+        (
+            "The networking stack was working.",
+            "The networking stack was <ANCHOR>.",
+        ),
+    ],
+)
+def test_polarity_masking_respects_word_boundaries(
+    claim,
+    expected,
+):
+
+    assert mask_anchor(claim, extract_anchor(claim)) == expected
+
+
 def test_independent_positive_phrase_is_still_counted():
 
     values = comparable_values(
