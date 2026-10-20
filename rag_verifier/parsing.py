@@ -1,0 +1,507 @@
+import re
+
+
+NUMBER_WORDS = {
+    "zero": 0,
+    "one": 1,
+    "two": 2,
+    "three": 3,
+    "four": 4,
+    "five": 5,
+    "six": 6,
+    "seven": 7,
+    "eight": 8,
+    "nine": 9,
+    "ten": 10,
+}
+
+
+NEGATIVE_POLARITY_PHRASES = [
+    "not usable",
+    "unusable",
+    "not available",
+    "unavailable",
+    "did not work",
+    "didn't work",
+    "failed",
+    "not working",
+]
+
+
+POSITIVE_POLARITY_PHRASES = [
+    "fully available",
+    "was usable",
+    "is usable",
+    "was available",
+    "successfully selected",
+    "working",
+    "succeeded",
+]
+
+
+def normalize_space(text):
+
+    return " ".join(
+        str(text)
+        .strip()
+        .split()
+    )
+
+
+def parse_number(text):
+
+    text = (
+        str(text)
+        .strip()
+        .lower()
+        .replace(
+            ",",
+            "",
+        )
+    )
+
+
+    if text in NUMBER_WORDS:
+
+        return NUMBER_WORDS[
+            text
+        ]
+
+
+    try:
+
+        return int(
+            text
+        )
+
+    except Exception:
+
+        return None
+
+
+def extract_anchor(text):
+
+    text = normalize_space(
+        text
+    )
+
+
+    # ========================================================
+    # SCORE
+    # ========================================================
+
+    match = re.search(
+        r"\b"
+        r"(\d+|one|two|three|four|five|six|seven|eight|nine|ten)"
+        r"\s*(?:/|out\s+of)\s*"
+        r"(\d+|one|two|three|four|five|six|seven|eight|nine|ten)"
+        r"\b",
+
+        text,
+
+        flags=re.IGNORECASE,
+    )
+
+
+    if match:
+
+        return {
+            "kind":
+                "score",
+
+            "surface":
+                match.group(0),
+
+            "value":
+                (
+                    parse_number(
+                        match.group(1)
+                    ),
+
+                    parse_number(
+                        match.group(2)
+                    ),
+                ),
+        }
+
+
+    # ========================================================
+    # k-RANGE
+    # ========================================================
+
+    match = re.search(
+        r"\b(\d+)\s*k\s*"
+        r"(?:to|[-–—])\s*"
+        r"(\d+)\s*k\b",
+
+        text,
+
+        flags=re.IGNORECASE,
+    )
+
+
+    if match:
+
+        return {
+            "kind":
+                "k_range",
+
+            "surface":
+                match.group(0),
+
+            "value":
+                (
+                    int(
+                        match.group(1)
+                    ),
+
+                    int(
+                        match.group(2)
+                    ),
+                ),
+        }
+
+
+    # ========================================================
+    # KiB
+    # ========================================================
+
+    match = re.search(
+        r"(\d+(?:\.\d+)?)"
+        r"\s*KiB\b",
+
+        text,
+
+        flags=re.IGNORECASE,
+    )
+
+
+    if match:
+
+        return {
+            "kind":
+                "kib",
+
+            "surface":
+                match.group(0),
+
+            "value":
+                float(
+                    match.group(1)
+                ),
+        }
+
+
+    # ========================================================
+    # TOKEN VALUE
+    # ========================================================
+
+    matches = list(
+        re.finditer(
+            r"(\d[\d,]*)\s+"
+            r"(?:context\s+)?tokens\b",
+
+            text,
+
+            flags=re.IGNORECASE,
+        )
+    )
+
+
+    if matches:
+
+        match = matches[
+            -1
+        ]
+
+
+        return {
+            "kind":
+                "token_value",
+
+            "surface":
+                match.group(0),
+
+            "value":
+                int(
+                    match.group(1)
+                    .replace(
+                        ",",
+                        "",
+                    )
+                ),
+        }
+
+
+    # ========================================================
+    # POLARITY
+    # ========================================================
+
+    lower = text.lower()
+
+
+    for phrase in (
+        NEGATIVE_POLARITY_PHRASES
+    ):
+
+        if phrase in lower:
+
+            return {
+                "kind":
+                    "polarity",
+
+                "surface":
+                    phrase,
+
+                "value":
+                    "negative",
+            }
+
+
+    for phrase in (
+        POSITIVE_POLARITY_PHRASES
+    ):
+
+        if phrase in lower:
+
+            return {
+                "kind":
+                    "polarity",
+
+                "surface":
+                    phrase,
+
+                "value":
+                    "positive",
+            }
+
+
+    return None
+
+
+def mask_anchor(
+    claim,
+    signature,
+):
+
+    surface = signature[
+        "surface"
+    ]
+
+
+    match = re.search(
+        re.escape(
+            surface
+        ),
+
+        claim,
+
+        flags=re.IGNORECASE,
+    )
+
+
+    if match is None:
+
+        raise ValueError(
+            "Could not mask anchor.\n"
+            f"Claim: {claim}\n"
+            f"Signature: {signature}"
+        )
+
+
+    return (
+        claim[
+            :match.start()
+        ]
+        +
+        "<ANCHOR>"
+        +
+        claim[
+            match.end():
+        ]
+    )
+
+
+def comparable_values(
+    text,
+    signature,
+):
+
+    kind = signature[
+        "kind"
+    ]
+
+
+    text = normalize_space(
+        text
+    )
+
+
+    values = []
+
+
+    # ========================================================
+    # SCORE
+    # ========================================================
+
+    if kind == "score":
+
+        matches = re.finditer(
+            r"\b"
+            r"(\d+|one|two|three|four|five|six|seven|eight|nine|ten)"
+            r"\s*(?:/|out\s+of)\s*"
+            r"(\d+|one|two|three|four|five|six|seven|eight|nine|ten)"
+            r"\b",
+
+            text,
+
+            flags=re.IGNORECASE,
+        )
+
+
+        for match in matches:
+
+            a = parse_number(
+                match.group(1)
+            )
+
+
+            b = parse_number(
+                match.group(2)
+            )
+
+
+            if (
+                a is not None
+                and
+                b is not None
+            ):
+
+                values.append(
+                    (
+                        a,
+                        b,
+                    )
+                )
+
+
+    # ========================================================
+    # RANGE
+    # ========================================================
+
+    elif kind == "k_range":
+
+        matches = re.finditer(
+            r"\b(\d+)\s*k\s*"
+            r"(?:to|[-–—])\s*"
+            r"(\d+)\s*k\b",
+
+            text,
+
+            flags=re.IGNORECASE,
+        )
+
+
+        for match in matches:
+
+            values.append(
+                (
+                    int(
+                        match.group(1)
+                    ),
+
+                    int(
+                        match.group(2)
+                    ),
+                )
+            )
+
+
+    # ========================================================
+    # KiB
+    # ========================================================
+
+    elif kind == "kib":
+
+        matches = re.finditer(
+            r"(\d+(?:\.\d+)?)"
+            r"\s*KiB\b",
+
+            text,
+
+            flags=re.IGNORECASE,
+        )
+
+
+        for match in matches:
+
+            values.append(
+                float(
+                    match.group(1)
+                )
+            )
+
+
+    # ========================================================
+    # TOKEN VALUE
+    # ========================================================
+
+    elif kind == "token_value":
+
+        matches = re.finditer(
+            r"(\d[\d,]*)\s+"
+            r"(?:context\s+)?tokens\b",
+
+            text,
+
+            flags=re.IGNORECASE,
+        )
+
+
+        for match in matches:
+
+            values.append(
+                int(
+                    match.group(1)
+                    .replace(
+                        ",",
+                        "",
+                    )
+                )
+            )
+
+
+    # ========================================================
+    # POLARITY
+    # ========================================================
+
+    elif kind == "polarity":
+
+        lower = text.lower()
+
+
+        if any(
+            phrase in lower
+
+            for phrase
+            in NEGATIVE_POLARITY_PHRASES
+        ):
+
+            values.append(
+                "negative"
+            )
+
+
+        if any(
+            phrase in lower
+
+            for phrase
+            in POSITIVE_POLARITY_PHRASES
+        ):
+
+            values.append(
+                "positive"
+            )
+
+
+    return values
