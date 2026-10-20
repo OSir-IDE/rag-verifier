@@ -370,6 +370,46 @@ def test_repeated_identical_value_is_not_ambiguous():
 
 
 # ============================================================
+# DATES READ AS SCORES (audit §6.4, bug 5)
+# ============================================================
+
+def test_out_of_score_wins_over_bare_slash_in_claim():
+
+    signature = extract_anchor("The run on 3/4 scored 7 out of 10.")
+
+    assert signature["value"] == (7, 10)
+    assert signature["surface"] == "7 out of 10"
+
+
+def test_three_part_slash_date_is_not_a_score_in_claim():
+
+    signature = extract_anchor("The run on 3/4/2025 scored 7/10.")
+
+    assert signature["value"] == (7, 10)
+
+
+def test_three_part_slash_date_is_not_a_score_value():
+
+    values = comparable_values(
+        "On 3/4/2025 the agent scored 7/10.",
+        {"kind": "score"},
+    )
+
+    assert values == [(7, 10)]
+
+
+def test_date_in_evidence_does_not_make_score_ambiguous():
+
+    result = symbolic_verdict(
+        claim="The agent scored 7 out of 10.",
+        evidence="On 3/4/2025 the agent scored 7 out of 10.",
+        relation_match=True,
+    )
+
+    assert result["verdict"] == "entailment"
+
+
+# ============================================================
 # MASKING
 # ============================================================
 

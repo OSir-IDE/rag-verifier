@@ -39,6 +39,18 @@ POSITIVE_POLARITY_PHRASES = [
 ]
 
 
+# X/Y or "X out of Y". A slash pair that is part of a
+# three-part slash date (3/4/2025) is not a score.
+SCORE_PATTERN = (
+    r"(?<![/\w])"
+    r"(\d+|one|two|three|four|five|six|seven|eight|nine|ten)"
+    r"\s*(?:/|out\s+of)\s*"
+    r"(\d+|one|two|three|four|five|six|seven|eight|nine|ten)"
+    r"\b"
+    r"(?!\s*/\s*\d)"
+)
+
+
 def normalize_space(text):
 
     return " ".join(
@@ -105,16 +117,41 @@ def extract_anchor(text):
     # SCORE
     # ========================================================
 
-    match = re.search(
-        r"\b"
-        r"(\d+|one|two|three|four|five|six|seven|eight|nine|ten)"
-        r"\s*(?:/|out\s+of)\s*"
-        r"(\d+|one|two|three|four|five|six|seven|eight|nine|ten)"
-        r"\b",
+    matches = list(
+        re.finditer(
+            SCORE_PATTERN,
 
-        text,
+            text,
 
-        flags=re.IGNORECASE,
+            flags=re.IGNORECASE,
+        )
+    )
+
+
+    # An explicit "X out of Y" wins over a bare X/Y,
+    # which may be a date or a ratio.
+    out_of = [
+        match
+
+        for match
+        in matches
+
+        if "/" not in match.group(0)
+    ]
+
+
+    match = (
+        out_of[0]
+
+        if out_of
+
+        else (
+            matches[0]
+
+            if matches
+
+            else None
+        )
     )
 
 
@@ -420,11 +457,7 @@ def comparable_values(
     if kind == "score":
 
         matches = re.finditer(
-            r"\b"
-            r"(\d+|one|two|three|four|five|six|seven|eight|nine|ten)"
-            r"\s*(?:/|out\s+of)\s*"
-            r"(\d+|one|two|three|four|five|six|seven|eight|nine|ten)"
-            r"\b",
+            SCORE_PATTERN,
 
             text,
 
