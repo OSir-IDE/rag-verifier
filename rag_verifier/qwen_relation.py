@@ -18,6 +18,12 @@ from .parsing import (
     comparable_values,
 )
 
+from .config import (
+    QWEN_MODEL,
+    QWEN_REVISION,
+    resolve_revision,
+)
+
 
 # ============================================================
 # FROZEN PROMPTS
@@ -268,12 +274,15 @@ class QwenRelationVerifier(
         "Does this evidence provide the same factual relation?"
 
     The final value/status comparison remains deterministic.
+
+    The default model and its pinned revision come from
+    config.py (the revision used by this version of the code).
     """
 
 
-    DEFAULT_MODEL = (
-        "Qwen/Qwen2.5-7B-Instruct"
-    )
+    DEFAULT_MODEL = QWEN_MODEL
+
+    DEFAULT_REVISION = QWEN_REVISION
 
 
     def __init__(
@@ -281,6 +290,7 @@ class QwenRelationVerifier(
         model_name=None,
         max_attempts=3,
         device=0,
+        revision=None,
     ):
 
         if not torch.cuda.is_available():
@@ -295,6 +305,14 @@ class QwenRelationVerifier(
             model_name
             or
             self.DEFAULT_MODEL
+        )
+
+
+        self.revision = resolve_revision(
+            self.model_name,
+            revision,
+            self.DEFAULT_MODEL,
+            self.DEFAULT_REVISION,
         )
 
 
@@ -338,7 +356,10 @@ class QwenRelationVerifier(
         self.tokenizer = (
             AutoTokenizer
             .from_pretrained(
-                self.model_name
+                self.model_name,
+
+                revision=
+                    self.revision,
             )
         )
 
@@ -349,6 +370,9 @@ class QwenRelationVerifier(
                 AutoModelForCausalLM
                 .from_pretrained(
                     self.model_name,
+
+                    revision=
+                        self.revision,
 
                     quantization_config=
                         bnb,
@@ -370,6 +394,9 @@ class QwenRelationVerifier(
                 AutoModelForCausalLM
                 .from_pretrained(
                     self.model_name,
+
+                    revision=
+                        self.revision,
 
                     quantization_config=
                         bnb,

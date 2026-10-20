@@ -1,11 +1,20 @@
 from sentence_transformers import CrossEncoder
 
+from .config import (
+    RANKER_MODEL,
+    RANKER_REVISION,
+    resolve_revision,
+)
+
 
 class CrossEncoderRanker:
 
     """
-    Evidence ranker based on the same multilingual
-    CrossEncoder used in the experiments.
+    Evidence ranker based on a multilingual CrossEncoder.
+
+    The default model and its pinned revision come from
+    config.py: they are the ones used by this version of the
+    code, not necessarily the ones used in the experiments.
 
     Important:
         The score is used for RANKING.
@@ -15,16 +24,16 @@ class CrossEncoderRanker:
     """
 
 
-    DEFAULT_MODEL = (
-        "cross-encoder/"
-        "mmarco-mMiniLMv2-L12-H384-v1"
-    )
+    DEFAULT_MODEL = RANKER_MODEL
+
+    DEFAULT_REVISION = RANKER_REVISION
 
 
     def __init__(
         self,
         model_name=None,
         device="cpu",
+        revision=None,
     ):
 
         self.model_name = (
@@ -34,12 +43,21 @@ class CrossEncoderRanker:
         )
 
 
+        self.revision = resolve_revision(
+            self.model_name,
+            revision,
+            self.DEFAULT_MODEL,
+            self.DEFAULT_REVISION,
+        )
+
+
         self.device = device
 
 
         self.model = CrossEncoder(
             self.model_name,
             device=self.device,
+            revision=self.revision,
         )
 
 
