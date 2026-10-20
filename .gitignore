@@ -6,3 +6,4 @@ snapshots/
 data/
 .ipynb_checkpoints/
 .claude/settings.local.json
+rag_verifier.egg-info/
