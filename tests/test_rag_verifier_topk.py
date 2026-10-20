@@ -1,97 +1,8 @@
-import gc
-
-import torch
-
-from rag_verifier import (
-    CrossEncoderRanker,
-    QwenRelationVerifier,
-    RAGVerifier,
-)
+import pytest
 
 
-# ============================================================
-# GPU GUARD
-# ============================================================
+pytestmark = pytest.mark.gpu
 
-if not torch.cuda.is_available():
-
-    raise RuntimeError(
-        "CUDA required."
-    )
-
-
-free, total = (
-    torch.cuda.mem_get_info()
-)
-
-
-free_gib = (
-    free
-    /
-    1024**3
-)
-
-
-print()
-print("=" * 100)
-print("RAG VERIFIER V1.1 — TOP-K SMOKE TEST")
-print("=" * 100)
-
-
-print(
-    "Free VRAM:",
-    f"{free_gib:.2f} GiB",
-)
-
-
-if free_gib < 5.6:
-
-    raise RuntimeError(
-        "Not enough free VRAM.\n"
-        "Restart kernel and run:\n\n"
-        "%run test_rag_verifier_topk.py"
-    )
-
-
-# ============================================================
-# COMPONENTS
-# ============================================================
-
-print()
-print(
-    "Loading CrossEncoder..."
-)
-
-
-ranker = CrossEncoderRanker(
-    device="cpu"
-)
-
-
-print(
-    "Loading Qwen..."
-)
-
-
-relation = (
-    QwenRelationVerifier()
-)
-
-
-verifier = RAGVerifier(
-    relation_verifier=
-        relation,
-
-    evidence_ranker=
-        ranker,
-
-    top_k=3,
-)
-
-
-# ============================================================
-# TEST CASES
-# ============================================================
 
 CASES = [
 
@@ -100,37 +11,28 @@ CASES = [
     # 1. SUPPORT BELOW WRONG-OWNER DISTRACTOR
     # ========================================================
 
-    {
-        "name":
-            "KiB entailment",
-
-        "claim":
+    pytest.param(
+        (
+            "The checkpoint-index memory overhead "
+            "was exactly 72 KiB per shard."
+        ),
+        [
             (
-                "The checkpoint-index memory overhead "
-                "was exactly 72 KiB per shard."
+                "Optimizer metadata consumed exactly "
+                "72 KiB per shard."
             ),
-
-        "evidence":
-            [
-                (
-                    "Optimizer metadata consumed exactly "
-                    "72 KiB per shard."
-                ),
-
-                (
-                    "Checkpoint-index metadata consumed "
-                    "exactly 72 KiB per shard."
-                ),
-
-                (
-                    "Checkpoint loading was tested "
-                    "from local SSD."
-                ),
-            ],
-
-        "expected":
-            "entailment",
-    },
+            (
+                "Checkpoint-index metadata consumed "
+                "exactly 72 KiB per shard."
+            ),
+            (
+                "Checkpoint loading was tested "
+                "from local SSD."
+            ),
+        ],
+        "entailment",
+        id="kib-entailment",
+    ),
 
 
     # ========================================================
@@ -140,351 +42,103 @@ CASES = [
     # contradiction.
     # ========================================================
 
-    {
-        "name":
-            "score contradiction below wrong-slot Top1",
-
-        "claim":
+    pytest.param(
+        (
+            "The agent completed 7 out of 10 "
+            "tool-use tasks correctly."
+        ),
+        [
             (
-                "The agent completed 7 out of 10 "
-                "tool-use tasks correctly."
+                "The benchmark evaluated tool "
+                "selection and execution."
             ),
-
-        "evidence":
-            [
-                (
-                    "The benchmark evaluated tool "
-                    "selection and execution."
-                ),
-
-                (
-                    "The tool-use benchmark score "
-                    "was 5 out of 10."
-                ),
-
-                (
-                    "7 out of 10 tasks required "
-                    "browser interaction."
-                ),
-            ],
-
-        "expected":
-            "contradiction",
-    },
+            (
+                "The tool-use benchmark score "
+                "was 5 out of 10."
+            ),
+            (
+                "7 out of 10 tasks required "
+                "browser interaction."
+            ),
+        ],
+        "contradiction",
+        id="score-contradiction-below-wrong-slot-top1",
+    ),
 
 
     # ========================================================
     # 3. WRONG OWNER ONLY
     # ========================================================
 
-    {
-        "name":
-            "wrong-owner neutral",
-
-        "claim":
+    pytest.param(
+        (
+            "The checkpoint-index memory overhead "
+            "was exactly 72 KiB per shard."
+        ),
+        [
             (
-                "The checkpoint-index memory overhead "
-                "was exactly 72 KiB per shard."
+                "Optimizer metadata consumed "
+                "exactly 72 KiB per shard."
             ),
-
-        "evidence":
-            [
-                (
-                    "Optimizer metadata consumed "
-                    "exactly 72 KiB per shard."
-                ),
-
-                (
-                    "The checkpoint index was stored "
-                    "separately from tensor payloads."
-                ),
-
-                (
-                    "Checkpoint loading was tested "
-                    "from local SSD."
-                ),
-            ],
-
-        "expected":
-            "neutral",
-    },
+            (
+                "The checkpoint index was stored "
+                "separately from tensor payloads."
+            ),
+            (
+                "Checkpoint loading was tested "
+                "from local SSD."
+            ),
+        ],
+        "neutral",
+        id="wrong-owner-neutral",
+    ),
 
 
     # ========================================================
     # 4. EXPLICIT CONFLICT
     # ========================================================
 
-    {
-        "name":
-            "conflicting evidence",
-
-        "claim":
+    pytest.param(
+        (
+            "The checkpoint-index memory overhead "
+            "was exactly 72 KiB per shard."
+        ),
+        [
             (
-                "The checkpoint-index memory overhead "
-                "was exactly 72 KiB per shard."
+                "Checkpoint-index metadata consumed "
+                "exactly 72 KiB per shard."
             ),
-
-        "evidence":
-            [
-                (
-                    "Checkpoint-index metadata consumed "
-                    "exactly 72 KiB per shard."
-                ),
-
-                (
-                    "A second checkpoint-index measurement "
-                    "reported 56 KiB per shard."
-                ),
-
-                (
-                    "The checkpoint index was stored "
-                    "separately from tensor payloads."
-                ),
-            ],
-
-        "expected":
-            "conflict",
-    },
+            (
+                "A second checkpoint-index measurement "
+                "reported 56 KiB per shard."
+            ),
+            (
+                "The checkpoint index was stored "
+                "separately from tensor payloads."
+            ),
+        ],
+        "conflict",
+        id="conflicting-evidence",
+    ),
 ]
 
 
-# ============================================================
-# RUN
-# ============================================================
-
-passed = 0
-
-
-for index, case in enumerate(
+@pytest.mark.parametrize(
+    "claim, evidence, expected",
     CASES,
-    start=1,
+)
+def test_topk_verdict(
+    gpu_verifier,
+    describe_topk,
+    claim,
+    evidence,
+    expected,
 ):
 
-    print()
-    print("-" * 100)
-
-    print(
-        f"CASE {index}: "
-        f"{case['name']}"
-    )
-
-    print("-" * 100)
-
-
-    result = verifier.verify(
-        claim=
-            case[
-                "claim"
-            ],
-
-        evidence_sentences=
-            case[
-                "evidence"
-            ],
-
+    result = gpu_verifier.verify(
+        claim=claim,
+        evidence_sentences=evidence,
         top_k=3,
     )
 
-
-    print(
-        "Expected:",
-        case[
-            "expected"
-        ]
-    )
-
-
-    print(
-        "Verdict:",
-        result.verdict
-    )
-
-
-    print(
-        "Primary evidence:",
-        result.evidence
-    )
-
-
-    print(
-        "Decision stage:",
-        result.decision_stage
-    )
-
-
-    print(
-        "Target value:",
-        result.target_value
-    )
-
-
-    print(
-        "Primary evidence values:",
-        result.evidence_values
-    )
-
-
-    print(
-        "Retrieval score:",
-        result.retrieval_score
-    )
-
-
-    metadata = (
-        result.metadata
-        or
-        {}
-    )
-
-
-    evidence_results = (
-        metadata.get(
-            "evidence_results",
-            [],
-        )
-    )
-
-
-    print()
-    print(
-        "TOP-K VERIFICATION:"
-    )
-
-
-    for row in evidence_results:
-
-        sub_result = (
-            row[
-                "result"
-            ]
-        )
-
-
-        print(
-            f"  rank={row['rank']} "
-            f"score={row['score']} "
-            f"verdict={sub_result['verdict']} "
-            f"relation={sub_result['relation_match']}"
-        )
-
-
-        print(
-            "   ",
-            row[
-                "evidence"
-            ],
-        )
-
-
-    supporting = (
-        metadata.get(
-            "supporting_evidence",
-            [],
-        )
-    )
-
-
-    contradicting = (
-        metadata.get(
-            "contradicting_evidence",
-            [],
-        )
-    )
-
-
-    print()
-    print(
-        "Supporting evidence:",
-        len(
-            supporting
-        )
-    )
-
-
-    print(
-        "Contradicting evidence:",
-        len(
-            contradicting
-        )
-    )
-
-
-    ok = (
-        result.verdict
-        ==
-        case[
-            "expected"
-        ]
-    )
-
-
-    print()
-    print(
-        "RESULT:",
-        "PASS" if ok else "FAIL"
-    )
-
-
-    if ok:
-
-        passed += 1
-
-
-# ============================================================
-# SUMMARY
-# ============================================================
-
-print()
-print("=" * 100)
-print("SUMMARY")
-print("=" * 100)
-
-
-print(
-    f"Passed: "
-    f"{passed}/{len(CASES)}"
-)
-
-
-# ============================================================
-# CLEANUP
-# ============================================================
-
-relation.close()
-
-del verifier
-del relation
-del ranker
-
-gc.collect()
-
-torch.cuda.empty_cache()
-
-
-print()
-print(
-    "Qwen unloaded."
-)
-
-
-if passed == len(
-    CASES
-):
-
-    print()
-    print(
-        "All Phase 4C tests passed."
-    )
-
-
-else:
-
-    print()
-    print(
-        "One or more tests failed."
-    )
-
-    print(
-        "Do NOT modify prompts yet; "
-        "inspect ranking and per-evidence verdicts first."
-    )
+    assert result.verdict == expected, describe_topk(result)
