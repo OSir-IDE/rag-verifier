@@ -311,6 +311,51 @@ def test_polarity_masking_respects_word_boundaries(
     assert mask_anchor(claim, extract_anchor(claim)) == expected
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "The path was not fully available.",
+        "The run never succeeded.",
+        "The kernel wasn't working.",
+    ],
+)
+def test_negated_positive_phrase_has_no_polarity_value(text):
+
+    assert comparable_values(text, {"kind": "polarity"}) == []
+
+
+def test_negated_positive_phrase_is_not_a_claim_anchor():
+
+    assert extract_anchor("The path was not fully available.") is None
+
+
+@pytest.mark.parametrize(
+    "claim",
+    [
+        "The path was fully available.",
+        "The path was not available.",
+    ],
+)
+def test_negated_positive_evidence_is_neutral(claim):
+
+    result = symbolic_verdict(
+        claim=claim,
+        evidence="The path was not fully available.",
+        relation_match=True,
+    )
+
+    assert result["verdict"] == "neutral"
+    assert result["decision_stage"] == "relation_match_but_no_value"
+
+
+def test_positive_phrase_without_negator_is_still_positive():
+
+    assert comparable_values(
+        "The retry succeeded.",
+        {"kind": "polarity"},
+    ) == ["positive"]
+
+
 def test_independent_positive_phrase_is_still_counted():
 
     values = comparable_values(

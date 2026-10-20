@@ -106,6 +106,23 @@ def _phrase_pattern(phrase):
     )
 
 
+def _is_negated(
+    text,
+    start,
+):
+
+    # A positive phrase right after "not", "never" or
+    # "n't" ("not fully available", "never succeeded")
+    # carries no polarity: a partial negation is neither
+    # positive nor negative.
+    return re.search(
+        r"(?:(?<!\w)(?:not|never)|n['’]t)\s+$",
+        text[
+            :start
+        ],
+    ) is not None
+
+
 def extract_anchor(text):
 
     text = normalize_space(
@@ -319,11 +336,19 @@ def extract_anchor(text):
         POSITIVE_POLARITY_PHRASES
     ):
 
-        if re.search(
-            _phrase_pattern(
-                phrase
-            ),
-            lower,
+        if any(
+            not _is_negated(
+                lower,
+                match.start(),
+            )
+
+            for match
+            in re.finditer(
+                _phrase_pattern(
+                    phrase
+                ),
+                lower,
+            )
         ):
 
             return {
@@ -592,10 +617,23 @@ def comparable_values(
         )
 
 
-        positive_spans = _phrase_spans(
-            lower,
-            POSITIVE_POLARITY_PHRASES,
-        )
+        positive_spans = [
+            (
+                p_start,
+                p_end,
+            )
+
+            for p_start, p_end
+            in _phrase_spans(
+                lower,
+                POSITIVE_POLARITY_PHRASES,
+            )
+
+            if not _is_negated(
+                lower,
+                p_start,
+            )
+        ]
 
 
         if negative_spans:
