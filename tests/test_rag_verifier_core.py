@@ -1,3 +1,5 @@
+import pytest
+
 from rag_verifier.parsing import (
     extract_anchor,
     mask_anchor,
@@ -16,326 +18,254 @@ CASES = [
     # KiB entailment
     # ========================================================
 
-    {
-        "claim":
-            (
-                "The checkpoint-index memory overhead "
-                "was exactly 72 KiB per shard."
-            ),
-
-        "evidence":
-            (
-                "Checkpoint-index metadata consumed "
-                "exactly 72 KiB per shard."
-            ),
-
-        "relation_match":
-            True,
-
-        "expected":
-            "entailment",
-    },
+    pytest.param(
+        (
+            "The checkpoint-index memory overhead "
+            "was exactly 72 KiB per shard."
+        ),
+        (
+            "Checkpoint-index metadata consumed "
+            "exactly 72 KiB per shard."
+        ),
+        True,
+        "entailment",
+        id="kib-entailment",
+    ),
 
 
     # ========================================================
     # KiB contradiction
     # ========================================================
 
-    {
-        "claim":
-            (
-                "The checkpoint-index memory overhead "
-                "was exactly 72 KiB per shard."
-            ),
-
-        "evidence":
-            (
-                "Checkpoint-index metadata consumed "
-                "56 KiB per shard."
-            ),
-
-        "relation_match":
-            True,
-
-        "expected":
-            "contradiction",
-    },
+    pytest.param(
+        (
+            "The checkpoint-index memory overhead "
+            "was exactly 72 KiB per shard."
+        ),
+        (
+            "Checkpoint-index metadata consumed "
+            "56 KiB per shard."
+        ),
+        True,
+        "contradiction",
+        id="kib-contradiction",
+    ),
 
 
     # ========================================================
     # same-type wrong owner
     # ========================================================
 
-    {
-        "claim":
-            (
-                "The checkpoint-index memory overhead "
-                "was exactly 72 KiB per shard."
-            ),
-
-        "evidence":
-            (
-                "Optimizer metadata consumed exactly "
-                "72 KiB per shard."
-            ),
-
-        "relation_match":
-            False,
-
-        "expected":
-            "neutral",
-    },
+    pytest.param(
+        (
+            "The checkpoint-index memory overhead "
+            "was exactly 72 KiB per shard."
+        ),
+        (
+            "Optimizer metadata consumed exactly "
+            "72 KiB per shard."
+        ),
+        False,
+        "neutral",
+        id="kib-wrong-owner-neutral",
+    ),
 
 
     # ========================================================
     # score contradiction
     # ========================================================
 
-    {
-        "claim":
-            (
-                "The agent completed 7 out of 10 "
-                "tool-use tasks correctly."
-            ),
-
-        "evidence":
-            (
-                "The tool-use benchmark score "
-                "was 5 out of 10."
-            ),
-
-        "relation_match":
-            True,
-
-        "expected":
-            "contradiction",
-    },
+    pytest.param(
+        (
+            "The agent completed 7 out of 10 "
+            "tool-use tasks correctly."
+        ),
+        (
+            "The tool-use benchmark score "
+            "was 5 out of 10."
+        ),
+        True,
+        "contradiction",
+        id="score-contradiction",
+    ),
 
 
     # ========================================================
     # range entailment
     # ========================================================
 
-    {
-        "claim":
-            (
-                "The recommended speculative-prefetch "
-                "window was roughly 2k to 5k tokens."
-            ),
-
-        "evidence":
-            (
-                "The practical speculative-prefetch window "
-                "was approximately 2k to 5k tokens."
-            ),
-
-        "relation_match":
-            True,
-
-        "expected":
-            "entailment",
-    },
+    pytest.param(
+        (
+            "The recommended speculative-prefetch "
+            "window was roughly 2k to 5k tokens."
+        ),
+        (
+            "The practical speculative-prefetch window "
+            "was approximately 2k to 5k tokens."
+        ),
+        True,
+        "entailment",
+        id="k-range-entailment",
+    ),
 
 
     # ========================================================
     # polarity contradiction
     # ========================================================
 
-    {
-        "claim":
-            (
-                "The fused CUDA graph-capture path "
-                "was not usable in the tested runtime."
-            ),
-
-        "evidence":
-            (
-                "The fused CUDA graph-capture path "
-                "was usable in the tested runtime."
-            ),
-
-        "relation_match":
-            True,
-
-        "expected":
-            "contradiction",
-    },
+    pytest.param(
+        (
+            "The fused CUDA graph-capture path "
+            "was not usable in the tested runtime."
+        ),
+        (
+            "The fused CUDA graph-capture path "
+            "was usable in the tested runtime."
+        ),
+        True,
+        "contradiction",
+        id="polarity-contradiction",
+    ),
 
 
     # ========================================================
     # token contradiction
     # ========================================================
 
-    {
-        "claim":
-            (
-                "The first strong streaming "
-                "backpressure point occurred "
-                "at 6,144 tokens."
-            ),
-
-        "evidence":
-            (
-                "The first major streaming "
-                "backpressure event began "
-                "at 8,192 tokens."
-            ),
-
-        "relation_match":
-            True,
-
-        "expected":
-            "contradiction",
-    },
+    pytest.param(
+        (
+            "The first strong streaming "
+            "backpressure point occurred "
+            "at 6,144 tokens."
+        ),
+        (
+            "The first major streaming "
+            "backpressure event began "
+            "at 8,192 tokens."
+        ),
+        True,
+        "contradiction",
+        id="token-contradiction",
+    ),
 ]
 
 
-print()
-print("=" * 90)
-print("RAG VERIFIER V1 — DETERMINISTIC CORE TEST")
-print("=" * 90)
+# ============================================================
+# SYMBOLIC VERDICT
+# ============================================================
 
-
-passed = 0
-
-
-for index, case in enumerate(
+@pytest.mark.parametrize(
+    "claim, evidence, relation_match, expected",
     CASES,
-    start=1,
+)
+def test_symbolic_verdict(
+    claim,
+    evidence,
+    relation_match,
+    expected,
 ):
 
     result = symbolic_verdict(
-        claim=
-            case[
-                "claim"
-            ],
-
-        evidence=
-            case[
-                "evidence"
-            ],
-
-        relation_match=
-            case[
-                "relation_match"
-            ],
+        claim=claim,
+        evidence=evidence,
+        relation_match=relation_match,
     )
 
+    assert result["verdict"] == expected
 
-    ok = (
-        result[
-            "verdict"
-        ]
-        ==
-        case[
-            "expected"
-        ]
+
+def test_symbolic_verdict_without_anchor_is_neutral():
+
+    result = symbolic_verdict(
+        claim="The model was trained on a large corpus.",
+        evidence="The corpus contained 72 KiB of metadata.",
+        relation_match=True,
     )
 
+    assert result["verdict"] == "neutral"
+    assert result["decision_stage"] == "unsupported_anchor_type"
+    assert result["anchor_kind"] is None
 
-    print()
-    print(
-        f"Case {index}:",
-        "PASS" if ok else "FAIL"
+
+def test_symbolic_verdict_relation_match_without_value_is_neutral():
+
+    result = symbolic_verdict(
+        claim=(
+            "The checkpoint-index memory overhead "
+            "was exactly 72 KiB per shard."
+        ),
+        evidence=(
+            "The checkpoint index was stored "
+            "separately from tensor payloads."
+        ),
+        relation_match=True,
     )
 
-
-    print(
-        "Expected:",
-        case[
-            "expected"
-        ]
-    )
-
-
-    print(
-        "Got:",
-        result[
-            "verdict"
-        ]
-    )
-
-
-    print(
-        "Anchor:",
-        result[
-            "anchor_kind"
-        ]
-    )
-
-
-    print(
-        "Target:",
-        result[
-            "target_value"
-        ]
-    )
-
-
-    print(
-        "Evidence:",
-        result[
-            "evidence_values"
-        ]
-    )
-
-
-    if ok:
-
-        passed += 1
-
-
-print()
-print(
-    f"Passed: {passed}/{len(CASES)}"
-)
-
-
-assert passed == len(
-    CASES
-)
+    assert result["verdict"] == "neutral"
+    assert result["decision_stage"] == "relation_match_but_no_value"
+    assert result["evidence_values"] == []
 
 
 # ============================================================
-# masking smoke test
+# ANCHOR EXTRACTION
 # ============================================================
 
-claim = (
-    "The checkpoint-index memory overhead "
-    "was exactly 72 KiB per shard."
+@pytest.mark.parametrize(
+    "text, kind, value",
+    [
+        ("It scored 7 out of 10.", "score", (7, 10)),
+        ("It scored seven/ten.", "score", (7, 10)),
+        ("The window was 2k to 5k.", "k_range", (2, 5)),
+        ("It used 72 KiB per shard.", "kib", 72.0),
+        ("It began at 8,192 tokens.", "token_value", 8192),
+        ("The path was not usable.", "polarity", "negative"),
+        ("The path was usable.", "polarity", "positive"),
+    ],
 )
+def test_extract_anchor(
+    text,
+    kind,
+    value,
+):
+
+    signature = extract_anchor(text)
+
+    assert signature["kind"] == kind
+    assert signature["value"] == value
 
 
-signature = extract_anchor(
-    claim
-)
+def test_extract_anchor_returns_none_without_anchor():
+
+    assert extract_anchor("The model was trained on a large corpus.") is None
 
 
-masked = mask_anchor(
-    claim,
-    signature,
-)
+def test_comparable_values_collects_all_values_of_kind():
+
+    values = comparable_values(
+        "Runs used 56 KiB and 72 KiB per shard.",
+        {"kind": "kib"},
+    )
+
+    assert values == [56.0, 72.0]
 
 
-print()
-print(
-    "Masking test:"
-)
+# ============================================================
+# MASKING
+# ============================================================
 
+def test_mask_anchor_replaces_surface():
 
-print(
-    masked
-)
+    claim = (
+        "The checkpoint-index memory overhead "
+        "was exactly 72 KiB per shard."
+    )
 
+    masked = mask_anchor(
+        claim,
+        extract_anchor(claim),
+    )
 
-assert (
-    "<ANCHOR>"
-    in
-    masked
-)
-
-
-print()
-print(
-    "All deterministic-core tests passed."
-)
+    assert masked == (
+        "The checkpoint-index memory overhead "
+        "was exactly <ANCHOR> per shard."
+    )
