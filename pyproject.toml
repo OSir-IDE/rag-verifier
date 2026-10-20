@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rag-verifier"
+dynamic = ["version"]
+description = "Verify claims against retrieved evidence: entailment / contradiction / neutral / conflict."
+requires-python = ">=3.10"
+authors = [{ name = "Orfeo Sirianni" }]
+# The symbolic core and the pipeline need no third-party
+# packages; the model backends are an optional extra.
+dependencies = []
+
+[project.optional-dependencies]
+# Lower bounds are the versions this code was tested with
+# (see requirements_snapshot.txt), not verified minimums.
+models = [
+    "torch>=2.14",
+    "transformers>=5.17",
+    "sentence-transformers>=6.1",
+    "bitsandbytes>=0.50",
+    "accelerate>=1.15",
+]
+dev = [
+    "pytest>=9.1",
+]
+
+[tool.setuptools]
+packages = ["rag_verifier"]
+
+[tool.setuptools.dynamic]
+version = { attr = "rag_verifier.__version__" }
