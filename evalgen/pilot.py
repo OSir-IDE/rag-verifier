@@ -63,7 +63,7 @@ def candidate_counts(documents):
     return counts
 
 
-def measure_yield(documents, seed=0):
+def measure_yield(documents, seed=0, reasons=None, errors=None):
 
     """
     Per document, a Counter with, for group in (in_scope,
@@ -71,6 +71,9 @@ def measure_yield(documents, seed=0):
 
         (group, "any")     sentences with at least one constructible stratum
         (group, stratum)   sentences that allow that stratum
+
+    If given, `reasons` and `errors` (Counters) receive the reason of
+    every failed (sentence, stratum) attempt and the operator errors.
     """
 
     # Quotas are not used by the construction itself.
@@ -84,7 +87,7 @@ def measure_yield(documents, seed=0):
 
     for group in ("in_scope", "out_of_scope"):
 
-        for doc_id, sentences in constructible_strata(documents, config, group).items():
+        for doc_id, sentences in constructible_strata(documents, config, group, reasons, errors).items():
 
             yields[doc_id][(group, "any")] = sum(1 for strata in sentences if strata)
 

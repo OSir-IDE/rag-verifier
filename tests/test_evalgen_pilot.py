@@ -202,6 +202,31 @@ def test_cli_warns_about_unknown_organizations(docs_folder, capsys):
     assert "documents in the calculation: 6 (excluded: 0)" in output
 
 
+def test_cli_reports_exclusion_reasons_and_survives_operator_errors(docs_folder, tmp_path, capsys, monkeypatch):
+
+    import evalgen.build as build_module
+    from tools.pilot_feasibility import main
+
+    def _raise(*args, **kwargs):
+        raise RuntimeError("operator bug")
+
+    monkeypatch.setattr(build_module, "perturb_value", _raise)
+    monkeypatch.setattr(build_module, "conflicting_copy", _raise)
+
+    report_path = tmp_path / "pilot.json"
+
+    assert main([str(docs_folder), "--holdout-documents", "40", "--json", str(report_path)]) == 0
+
+    output = capsys.readouterr().out
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+
+    assert "exclusion reasons" in output
+    assert "operator_not_applicable" in output
+    assert "operator errors: {'RuntimeError':" in output
+    assert report["exclusion_reasons"]["operator_not_applicable"] > 0
+    assert report["operator_errors"]["RuntimeError"] > 0
+
+
 def test_cli_reports_decision_and_writes_json(docs_folder, tmp_path, capsys):
 
     from tools.pilot_feasibility import main

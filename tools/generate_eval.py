@@ -75,6 +75,9 @@ def main(argv=None):
 
     print(f"exclusions: {manifest['exclusions']}")
 
+    if manifest["operator_errors"]:
+        print(f"operator errors: {manifest['operator_errors']}")
+
     shortfall = {group: missing for group, missing in manifest["shortfall"].items() if missing}
 
     if shortfall:

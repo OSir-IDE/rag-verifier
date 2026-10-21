@@ -61,7 +61,9 @@ def main(argv=None):
         print(f"selection criteria: {problem}")
 
     counts = candidate_counts(documents)
-    yields = measure_yield(documents, seed=args.seed)
+    reasons = Counter()
+    errors = Counter()
+    yields = measure_yield(documents, seed=args.seed, reasons=reasons, errors=errors)
     projection = project(
         yields,
         args.holdout_documents,
@@ -81,6 +83,13 @@ def main(argv=None):
     print("in-scope yield per document (after automatic checks, no cap):")
     for doc_id, counter in sorted(yields.items()):
         print(f"  {doc_id:<30} {counter[('in_scope', 'any')]}")
+
+    print("exclusion reasons (failed sentence x stratum attempts, in and out of scope):")
+    for reason, count in sorted(reasons.items()):
+        print(f"  {reason:<45} {count}")
+
+    if errors:
+        print(f"operator errors: {dict(sorted(errors.items()))}")
 
     print(
         f"projection: reserve {projection['reserve_per_document']}/document, "
@@ -105,6 +114,8 @@ def main(argv=None):
                 doc_id: {f"{group}/{stratum}": c for (group, stratum), c in sorted(counter.items())}
                 for doc_id, counter in sorted(yields.items())
             },
+            "exclusion_reasons": dict(sorted(reasons.items())),
+            "operator_errors": dict(sorted(errors.items())),
             "projection": projection,
             "extension_used": args.extension_used,
             "decision": {"n": n, "text": decision},

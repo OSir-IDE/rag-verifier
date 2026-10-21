@@ -242,10 +242,26 @@ def _perturb(sentence, quantity, rng):
     return perturb_value(sentence, quantity, rng)
 
 
+def _apply(operator, *args):
+
+    """
+    Run an operator. An exception never stops the generator: it
+    means "operator not applicable" (§7.3), and its type is returned
+    so it is counted apart (operator_errors) and stays visible.
+    Returns (perturbation or None, error type name or None).
+    """
+
+    try:
+        return operator(*args), None
+    except Exception as error:
+        return None, type(error).__name__
+
+
 def _construct(view, source, stratum, group, config, rng):
 
     """
-    One item for (source sentence, stratum), or (None, reason).
+    One item for (source sentence, stratum). Returns
+    (item, None, None) or (None, reason, operator error or None).
     """
 
     sentence = view.sentences[source]
@@ -258,24 +274,24 @@ def _construct(view, source, stratum, group, config, rng):
     operator = "identity"
 
     if stratum == "contradiction":
-        perturbation = _perturb(sentence, quantity, rng)
+        perturbation, error = _apply(_perturb, sentence, quantity, rng)
         if perturbation is None:
-            return None, "operator_not_applicable"
+            return None, "operator_not_applicable", error
         claim, operator = perturbation.text, perturbation.operator
 
     elif stratum == "conflict":
-        perturbation = conflicting_copy(sentence, quantity, rng) if quantity.kind != POLARITY_KIND \
-            else perturb_polarity(sentence, quantity, rng)
+        copy_operator = conflicting_copy if quantity.kind != POLARITY_KIND else perturb_polarity
+        perturbation, error = _apply(copy_operator, sentence, quantity, rng)
         if perturbation is None:
-            return None, "operator_not_applicable"
+            return None, "operator_not_applicable", error
         fixed = [sentence, perturbation.text]
         operator = perturbation.operator
 
     elif stratum == "neutral_subject":
         others = [s for index, s in enumerate(view.sentences) if index != source]
-        perturbation = swap_subject(sentence, quantity, others, rng)
+        perturbation, error = _apply(swap_subject, sentence, quantity, others, rng)
         if perturbation is None:
-            return None, "operator_not_applicable"
+            return None, "operator_not_applicable", error
         claim, operator = perturbation.text, perturbation.operator
         banned = {perturbation.new_value.lower()}
 
@@ -283,13 +299,13 @@ def _construct(view, source, stratum, group, config, rng):
         fixed = []
 
     if claim == sentence and stratum == "contradiction":
-        return None, "value_unchanged"
+        return None, "value_unchanged", None
 
     needed = config.pool_size - len(fixed)
     chosen = _distractors(view, source, quantity.kind, stratum, banned, needed, rng)
 
     if chosen is None:
-        return None, "pool_too_small"
+        return None, "pool_too_small", None
 
     pool = [(text, True) for text in fixed] + [(view.sentences[index], False) for index in chosen]
     rng.shuffle(pool)
@@ -305,16 +321,20 @@ def _construct(view, source, stratum, group, config, rng):
         "claim": claim,
         "pool": [text for text, _ in pool],
         "posizione_sorgente": [position for position, (_, is_source) in enumerate(pool) if is_source],
-    }, None
+    }, None, None
 
 
-def constructible_strata(documents, config, group):
+def constructible_strata(documents, config, group, reasons=None, errors=None):
 
     """
     For the feasibility pilot: per document, one frozenset per
     candidate sentence of `group` with the strata that sentence can be
     built into. Each stratum is tried independently, with the same
     derived seeds as generate().
+
+    If given, the Counters `reasons` and `errors` receive the reason
+    of every failed (sentence, stratum) attempt and the operator
+    error types.
     """
 
     result = {}
@@ -333,9 +353,14 @@ def constructible_strata(documents, config, group):
 
             for stratum in STRATA:
                 rng = random.Random(derive_seed(config.seed, view.doc_id, index, stratum))
-                item, _ = _construct(view, index, stratum, group, config, rng)
+                item, reason, error = _construct(view, index, stratum, group, config, rng)
                 if item is not None:
                     strata.add(stratum)
+                    continue
+                if reasons is not None:
+                    reasons[reason] += 1
+                if error and errors is not None:
+                    errors[error] += 1
 
             sentences.append(frozenset(strata))
 
@@ -362,6 +387,7 @@ def generate(documents, config, paraphraser=None):
     views = [_DocumentView.build(document) for document in documents]
     per_document = Counter()
     exclusions = Counter()
+    operator_errors = Counter()
     produced = {group: Counter() for group in GROUPS + ("paraphrased",)}
     items = []
 
@@ -398,10 +424,12 @@ def generate(documents, config, paraphraser=None):
             for stratum in order:
 
                 rng = random.Random(derive_seed(config.seed, view.doc_id, index, stratum))
-                item, reason = _construct(view, index, stratum, group, config, rng)
+                item, reason, error = _construct(view, index, stratum, group, config, rng)
 
                 if item is None:
                     exclusions[reason] += 1
+                    if error:
+                        operator_errors[error] += 1
                     continue
 
                 item["_key"] = f"{view.doc_id}:{index}"
@@ -491,6 +519,9 @@ def generate(documents, config, paraphraser=None):
         ).items())),
         "shortfall": shortfall,
         "exclusions": dict(sorted(exclusions.items())),
+        # Exceptions raised by operators; each one is also counted
+        # in exclusions as operator_not_applicable.
+        "operator_errors": dict(sorted(operator_errors.items())),
         "max_claims_in_one_document": max(per_document.values(), default=0),
     }
 

@@ -250,6 +250,26 @@ def test_manifest_records_hashes_and_config(docs_folder, tmp_path):
     assert json.loads((tmp_path / "out" / "manifest.json").read_text(encoding="utf-8")) == manifest
 
 
+def _raise(*args, **kwargs):
+
+    raise RuntimeError("operator bug")
+
+
+def test_operator_exception_excludes_the_claim_instead_of_crashing(docs_folder, tmp_path, monkeypatch):
+
+    import evalgen.build as build_module
+
+    monkeypatch.setattr(build_module, "perturb_value", _raise)
+    monkeypatch.setattr(build_module, "conflicting_copy", _raise)
+
+    manifest = build(docs_folder, _config(), tmp_path / "out")
+
+    assert manifest["exclusions"]["operator_not_applicable"] > 0
+    assert manifest["operator_errors"]["RuntimeError"] > 0
+    # Strata that need no value operator are still produced.
+    assert manifest["produced"]["in_scope"]["entailment"] > 0
+
+
 def test_refuses_to_overwrite(docs_folder, tmp_path):
 
     build(docs_folder, _config(), tmp_path / "out")
