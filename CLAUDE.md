@@ -47,7 +47,7 @@ Ordine di lavoro, un commit per modifica coerente, ogni correzione con un test c
 Versioni: il tag `v0.1` (e046cd1) è lo snapshot a cui si riferiscono i risultati sperimentali; il tag `v0.2.0` (fbda444)
 marca il codice corretto. I risultati sperimentali riguardano solo v0.1 e non sono riprodotti con v0.2.0.
 
-Comandi di test: `python -m pytest -q` è sicuro (359 test senza GPU; i 7 test `gpu` sono esclusi da `addopts`).
+Comandi di test: `python -m pytest -q` è sicuro (407 test senza GPU; i 7 test `gpu` sono esclusi da `addopts`).
 I test GPU (`-m gpu`) solo su richiesta di Orfeo, dopo aver controllato che il C1 non stia girando e che Ollama non occupi la VRAM.
 
 ## Stato del lavoro (2026-10-21)
