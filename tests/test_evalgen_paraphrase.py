@@ -119,6 +119,66 @@ def test_mistral_passes_revision_to_tokenizer_and_model(monkeypatch):
     assert paraphraser.describe()["revision"] == "abc123"
 
 
+def test_paraphrase_handles_batch_encoding_from_chat_template(monkeypatch):
+
+    torch = pytest.importorskip("torch")
+    transformers = pytest.importorskip("transformers")
+
+    seen = {}
+
+    class Tokenizer:
+
+        eos_token_id = 2
+
+        def apply_chat_template(self, messages, add_generation_prompt=True, **kwargs):
+            seen["template_kwargs"] = kwargs
+            # transformers 5: a dict-like BatchEncoding, not a tensor.
+            return transformers.BatchEncoding({
+                "input_ids": torch.tensor([[5, 6, 7]]),
+                "attention_mask": torch.tensor([[1, 1, 1]]),
+            })
+
+        def decode(self, ids, skip_special_tokens=True):
+            seen["decoded"] = ids.tolist()
+            return "Per the notes, the cache used 72 KiB per shard."
+
+    class Model:
+
+        device = torch.device("cpu")
+
+        def eval(self):
+            return self
+
+        def generate(self, input_ids=None, attention_mask=None, **kwargs):
+            assert isinstance(input_ids, torch.Tensor), "generate needs the input_ids tensor"
+            seen["generate_kwargs"] = kwargs
+            seen["attention_mask"] = attention_mask
+            return torch.cat([input_ids, torch.tensor([[11, 12]])], dim=1)
+
+    class Loader:
+
+        def __init__(self, result):
+            self.result = result
+
+        def from_pretrained(self, name, **kwargs):
+            return self.result
+
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: True)
+    monkeypatch.setattr(torch.cuda, "empty_cache", lambda: None)
+    monkeypatch.setattr(transformers, "AutoTokenizer", Loader(Tokenizer()))
+    monkeypatch.setattr(transformers, "AutoModelForCausalLM", Loader(Model()))
+    monkeypatch.setattr(transformers, "BitsAndBytesConfig", lambda **kwargs: kwargs)
+
+    paraphraser = MistralParaphraser(revision="abc123")
+    answer = paraphraser.paraphrase("The cache used 72 KiB per shard.")
+
+    assert answer == "Per the notes, the cache used 72 KiB per shard."
+    # Only the tokens generated after the prompt are decoded.
+    assert seen["decoded"] == [11, 12]
+    assert seen["attention_mask"] is not None
+    assert seen["generate_kwargs"]["do_sample"] is False
+
+
 @pytest.mark.parametrize(
     "raw, expected",
     [

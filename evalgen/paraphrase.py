@@ -134,20 +134,26 @@ class MistralParaphraser:
     def paraphrase(self, sentence):
 
         messages = [{"role": "user", "content": self.prompt.format(sentence=sentence)}]
-        encoded = self.tokenizer.apply_chat_template(
-            messages, add_generation_prompt=True, return_tensors="pt",
-        ).to(self.model.device)
+
+        # return_dict=True: always a mapping (input_ids, attention_mask),
+        # which is what transformers 5 returns anyway.
+        batch = self.tokenizer.apply_chat_template(
+            messages, add_generation_prompt=True, return_tensors="pt", return_dict=True,
+        )
+        encoded = {key: value.to(self.model.device) for key, value in batch.items()}
+        input_length = encoded["input_ids"].shape[1]
 
         with self.torch.inference_mode():
             output = self.model.generate(
-                encoded,
+                **encoded,
                 max_new_tokens=self.max_new_tokens,
                 do_sample=False,
                 pad_token_id=self.tokenizer.eos_token_id,
             )
 
+        # Decode only the tokens generated after the prompt.
         return self.clean_output(
-            self.tokenizer.decode(output[0, encoded.shape[1]:], skip_special_tokens=True)
+            self.tokenizer.decode(output[0, input_length:], skip_special_tokens=True)
         )
 
     def close(self):
