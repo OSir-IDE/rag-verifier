@@ -54,18 +54,19 @@ I test GPU (`-m gpu`) solo su richiesta di Orfeo, dopo aver controllato che il C
 
 - **Compito 2, passi 1-4: fatti.**
 - **Passo 5: in corso.** `PREREGISTRATION_EVAL.md` con gli emendamenti 1-5 e il registro dei file dell'holdout.
+- **Fatti nel passo 5:** registro dei file dell'holdout (267db74); moduli di analisi ed esecuzione (7af0bc2, 3d6727b,
+  9c6d9ed, fe6832f).
 - **L'holdout è fissato ma nessun claim esiste.** Nessuno deve leggere o stampare i testi di `data\holdout`.
 - **Decisioni sul piano di `tools/run_eval.py`:** due caricamenti separati di Qwen per A1 e A2; `max_new_tokens` = 32
   per A2; bootstrap a cluster per documento solo descrittivo; output grezzi di A2 salvati in `data\holdout\results\`.
 - **Passi che restano**, in ordine:
-  1. moduli di analisi ed esecuzione;
-  2. prova del prompt di Qwen diretto sul pilota (al massimo 3 revisioni);
-  3. prova di Mistral sul pilota;
-  4. tag di congelamento;
-  5. generazione;
-  6. controllo a campione;
-  7. esecuzione;
-  8. analisi.
+  1. prova del prompt di Qwen diretto sul pilota (al massimo 3 revisioni);
+  2. prova di Mistral sul pilota;
+  3. tag di congelamento;
+  4. generazione;
+  5. controllo a campione;
+  6. esecuzione;
+  7. analisi.
 
 ## Regole sui risultati (non negoziabili)
 
