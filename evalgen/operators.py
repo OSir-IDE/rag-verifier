@@ -16,7 +16,6 @@ import re
 from dataclasses import dataclass
 
 from .detector import (
-    IN_SCOPE_KINDS,
     NUMBER_WORDS,
     POLARITY_KIND,
     sentence_candidate,
@@ -191,7 +190,7 @@ def _scale(sentence, quantity, rng):
 
     token_match = _SUFFIX.match(quantity.surface)
     token = token_match.group(1)
-    suffix = token_match.group(2) if quantity.kind == "tokens" else None
+    suffix = token_match.group(2) if quantity.kind in ("tokens", "rate") else None
     unit = {"k": 1_000, "m": 1_000_000}.get((suffix or "").lower(), 1)
 
     shown = float(token.replace(",", ""))
@@ -214,17 +213,23 @@ VALUE_OPERATORS = {
     "k_range": _k_range,
     "kib": _scale,
     "tokens": _scale,
+    # Out of scope (§4.2, "same constructions"): numeric kinds use
+    # the same scale factors. Dates have no operator in §8.
+    "rate": _scale,
+    "data_size": _scale,
+    "percent": _scale,
+    "duration": _scale,
 }
 
 
 def perturb_value(sentence, quantity, rng):
 
     """
-    Contradiction operator: change the value of an in-scope
-    quantity, keeping its format.
+    Contradiction operator: change the value of a numeric quantity,
+    keeping its format. None for dates and polarity.
     """
 
-    if quantity.kind not in IN_SCOPE_KINDS:
+    if quantity.kind not in VALUE_OPERATORS:
         return None
 
     result = VALUE_OPERATORS[quantity.kind](sentence, quantity, rng)

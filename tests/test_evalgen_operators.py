@@ -101,9 +101,28 @@ def test_same_seed_same_perturbation():
     )
 
 
-def test_value_operator_ignores_out_of_scope_quantity():
+@pytest.mark.parametrize(
+    "sentence",
+    [
+        "Latency dropped to 35 ms.",
+        "Accuracy rose by 4.5%.",
+        "The model needs 16 GB.",
+        "Throughput was 1,200 tokens/s.",
+    ],
+)
+def test_out_of_scope_numeric_quantities_are_scaled(sentence):
 
-    sentence = "Latency dropped to 35 ms."
+    quantity = _quantity(sentence)
+    perturbation = perturb_value(sentence, quantity, random.Random(0))
+
+    assert perturbation.operator == "scale_factor"
+    assert _quantity(perturbation.text).kind == quantity.kind
+    assert _quantity(perturbation.text).value == perturbation.new_value != quantity.value
+
+
+def test_dates_have_no_value_operator():
+
+    sentence = "Released on 2025-03-04."
 
     assert perturb_value(sentence, _quantity(sentence), random.Random(0)) is None
 
