@@ -121,6 +121,34 @@ def test_exclusion_reason(info, author, reason):
     assert exclusion_reason(info, author) == reason
 
 
+@pytest.mark.parametrize(
+    "repo_id, author",
+    [
+        ("zai-org/GLM-5.2-FP8", "zai-org"),
+        ("internlm/Intern-S2-Mobius-FP8", "internlm"),
+        ("microsoft/Phi-4-mini-instruct-onnx", "microsoft"),
+        ("acme/Model-7B-FP4", "acme"),
+        ("acme/Model-7B-NVFP4", "acme"),
+        ("acme/Model-7B-INT4", "acme"),
+        ("acme/Model-7B-int8", "acme"),
+        ("acme/Model-7B-W4A16", "acme"),
+        ("acme/Model-7B-w8a8", "acme"),
+        ("acme/Model-7B-quantized", "acme"),
+    ],
+)
+def test_converted_versions_are_excluded_by_name(repo_id, author):
+
+    assert exclusion_reason(_info(repo_id), author) == "quantized"
+
+
+def test_new_markers_are_not_matched_in_tags():
+
+    # An original repository that also ships ONNX or FP8 weights is
+    # tagged "onnx"/"fp8" but is not a converted version (amendment 5:
+    # the new markers apply to the repository name).
+    assert exclusion_reason(_info("acme/Model-7B", tags=["onnx", "fp8", "safetensors"]), "acme") is None
+
+
 def test_models_already_in_dev_docs_are_excluded():
 
     assert exclusion_reason(_info("allenai/OLMo-2-0425-1B"), "allenai", {"allenai/OLMo-2-0425-1B"}) == \

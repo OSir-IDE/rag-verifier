@@ -24,8 +24,9 @@ download
     in the format of evalgen/documents.py (with SHA-256).
 
 Eligibility (amendment 2, point 2): licence apache-2.0 or mit;
-repository created on or after 2025-01-01; not a quantization; not
-Qwen (author Qwen or a Qwen base model); not already in dev_docs.
+repository created on or after 2025-01-01; not a quantization or
+converted version (markers extended by amendment 5); not Qwen
+(author Qwen or a Qwen base model); not already in dev_docs.
 
 Output on stdout is aggregate only: counts and reasons, never text.
 """
@@ -61,6 +62,13 @@ CREATED_FROM = "2025-01-01"
 QUANTIZATION_MARKERS = (
     "gguf", "awq", "gptq", "bitsandbytes", "bnb", "exl2", "mlx",
     "4bit", "8bit", "4-bit", "8-bit",
+)
+
+# Amendment 5: converted versions, matched in the repository name
+# only. Tags like "onnx" or "fp8" also appear on original repositories
+# that merely ship extra weights.
+NAME_ONLY_QUANTIZATION_MARKERS = (
+    "fp8", "fp4", "nvfp4", "int4", "int8", "w4a16", "w8a8", "onnx", "quantized",
 )
 
 CANDIDATES_NAME = "candidates.json"
@@ -189,7 +197,7 @@ def exclusion_reason(info, author, excluded_repos=()):
     if str(info.get("createdAt", ""))[:10] < CREATED_FROM:
         return "created_before_2025"
 
-    if any(marker in name for marker in QUANTIZATION_MARKERS) \
+    if any(marker in name for marker in QUANTIZATION_MARKERS + NAME_ONLY_QUANTIZATION_MARKERS) \
             or any(marker in tag for tag in tags for marker in QUANTIZATION_MARKERS) \
             or any(tag.startswith("base_model:quantized:") for tag in tags):
         return "quantized"
@@ -230,6 +238,7 @@ def select(client, out_dir, authors=HOLDOUT_AUTHORS, dev_docs=None,
             "licenses": list(LICENSES),
             "created_from": CREATED_FROM,
             "quantization_markers": list(QUANTIZATION_MARKERS),
+            "quantization_markers_name_only": list(NAME_ONLY_QUANTIZATION_MARKERS),
             "max_per_author": max_per_author,
             "spares": spares,
             "excluded_dev_docs_repos": sorted(excluded_repos),
