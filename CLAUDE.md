@@ -50,6 +50,23 @@ marca il codice corretto. I risultati sperimentali riguardano solo v0.1 e non so
 Comandi di test: `python -m pytest -q` è sicuro (87 test senza GPU; i 7 test `gpu` sono esclusi da `addopts`).
 I test GPU (`-m gpu`) solo su richiesta di Orfeo, dopo aver controllato che il C1 non stia girando e che Ollama non occupi la VRAM.
 
+## Stato del lavoro (2026-10-21)
+
+- **Compito 2, passi 1-4: fatti.**
+- **Passo 5: in corso.** `PREREGISTRATION_EVAL.md` con gli emendamenti 1-5 e il registro dei file dell'holdout.
+- **L'holdout è fissato ma nessun claim esiste.** Nessuno deve leggere o stampare i testi di `data\holdout`.
+- **Decisioni sul piano di `tools/run_eval.py`:** due caricamenti separati di Qwen per A1 e A2; `max_new_tokens` = 32
+  per A2; bootstrap a cluster per documento solo descrittivo; output grezzi di A2 salvati in `data\holdout\results\`.
+- **Passi che restano**, in ordine:
+  1. moduli di analisi ed esecuzione;
+  2. prova del prompt di Qwen diretto sul pilota (al massimo 3 revisioni);
+  3. prova di Mistral sul pilota;
+  4. tag di congelamento;
+  5. generazione;
+  6. controllo a campione;
+  7. esecuzione;
+  8. analisi.
+
 ## Regole sui risultati (non negoziabili)
 
 1. **Holdout.** Risultati ufficiali (dalla storia del progetto, da confermare nel codice e nei file, non da dare per scontati):
