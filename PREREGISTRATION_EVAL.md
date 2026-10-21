@@ -286,3 +286,55 @@ output non interpretabili di Qwen diretto contati come errore (§5); regola proc
 - **Effetto atteso**: piccolo. Le nuove candidate sono poche e in parte frammenti senza soggetto ("50B tokens"),
   che il controllo a campione (§7.3) dovrà valutare.
 - **Commit**: c5fb719.
+
+### Emendamento 2 — 2026-10-21, prima di scaricare altri documenti
+
+Questo emendamento è committato **prima** di scaricare qualsiasi documento nuovo, sia per l'holdout sia per il pilota.
+
+1. **Motivo.** Dopo l'emendamento 1, il pilota di fattibilità (§4.4) sui documenti di development in `dev_docs/` dà
+   una resa di **2,7 claim per documento sulle model card** (3 documenti: 2, 3, 3) e di **0,3 sulle note di rilascio**
+   (6 documenti: 1, 0, 1, 0, 0, 0). Con le fonti miste di §4.1 n_proiettato resta molto sotto 150.
+2. **Fonte dell'holdout.** Sostituisce i tipi di documento di §4.1. Solo **model card di Hugging Face** (il README del
+   repository del modello) che rispettano tutte le condizioni seguenti, verificate sui metadati del repository:
+   - licenza dichiarata `apache-2.0` oppure `mit`;
+   - repository creato dal 2025-01-01 in poi;
+   - **escluse le versioni quantizzate**: repository con metadati o nome che indicano una quantizzazione (GGUF, AWQ,
+     GPTQ, bitsandbytes/bnb, EXL2, MLX, "4bit", "8bit") oppure dichiarati come quantizzazione di un altro modello;
+   - **esclusa la famiglia Qwen**: repository dell'autore `Qwen` e repository il cui modello di base (`base_model` nei
+     metadati) è un modello Qwen. Qwen è il modello valutato, quindi i testi sui modelli Qwen sono esclusi.
+
+   Restano validi gli altri criteri di §4.1 (almeno 3 organizzazioni, almeno 20 documenti, verifica della licenza file
+   per file, SHA-256 salvato) e il massimo di 15 claim per documento (§4.2).
+3. **Selezione per regola, nessuna scelta a mano.**
+   - **Elenco fisso di 10 autori dell'holdout** (organizzazioni Hugging Face): `mistralai`, `openai`, `zai-org`,
+     `microsoft`, `allenai`, `baidu`, `MiniMaxAI`, `internlm`, `XiaomiMiMo`, `ByteDance-Seed`.
+   - Per ogni autore, fra i modelli che rispettano il punto 2, si prendono **al massimo 6 modelli in ordine di numero
+     di download** (in caso di parità, ordine alfabetico dell'id del repository).
+   - **Esclusi i modelli già presenti in `dev_docs/`** (oggi `allenai/OLMo-2-0425-1B`, `allenai/OLMo-2-0325-32B`,
+     `microsoft/Phi-4-mini-instruct`): si passa al modello successivo nello stesso ordine.
+   - L'elenco dei candidati con i conteggi dei download e la data della loro lettura viene salvato una volta sola,
+     prima di scaricare i testi, perché i conteggi cambiano nel tempo. Per ogni model card si registra il commit del
+     repository letto. La lista concreta dei modelli usati viene salvata nel manifest al momento della generazione.
+   - Nessuna sostituzione a mano. Se un modello non si può scaricare, lo si registra come escluso con il motivo e si
+     passa al successivo nello stesso ordine.
+4. **Pilota di sviluppo.** Si ripete con autori **diversi** da quelli dell'holdout: `ibm-granite`, `HuggingFaceTB`,
+   `deepseek-ai`, al massimo 4 modelli ciascuno, con le stesse condizioni e la stessa regola dei punti 2 e 3. I
+   documenti attuali di `dev_docs/` restano development e non entrano nell'holdout.
+5. **Numero di documenti dell'holdout di partenza: 60**, il massimo raggiungibile con 10 autori e al massimo 6 modelli
+   ciascuno. È il valore da passare al pilota (`--holdout-documents 60`). Se alcuni autori hanno meno di 6 modelli
+   idonei, il numero reale di documenti sarà minore e verrà registrato nel manifest.
+6. **Limiti dichiarati.**
+   - L'insieme sarà **dominato dai conteggi di token**: punteggi e KiB sono quasi assenti nelle model card, e
+     l'intervallo k non compare. I risultati per tipo di ancora saranno in gran parte solo descrittivi (§4.3).
+   - I risultati varranno **solo per questo tipo di documento** (model card di Hugging Face in inglese) e non per testi
+     tecnici in generale.
+   - La resa di 2,7 per documento è stimata su 3 model card, due della stessa famiglia (OLMo-2): è una stima fragile,
+     e la decisione su n la prende il nuovo pilota del punto 4, non questo numero.
+   - **Sovrapposizione di autori tra development e holdout**: `allenai` e `microsoft` hanno model card in `dev_docs/`
+     e sono anche nell'elenco dell'holdout. Le model card dello stesso autore seguono spesso lo stesso modello di
+     testo, e alcune scelte di development (i suffissi B e T dell'emendamento 1) sono nate proprio dalle model card
+     OLMo-2 di `allenai`: le model card di questi due autori nell'holdout possono quindi somigliare a testi già visti
+     durante lo sviluppo. I risultati vanno riportati anche per autore, per rendere visibile questo effetto.
+7. **Estensione unica.** Questo emendamento **consuma l'estensione concessa una sola volta** dalla regola del §4.4
+   (passo 3). Se il nuovo pilota darà n_proiettato < 150, l'holdout non si costruisce e si riporta che le ancore
+   numeriche sono troppo rare anche nelle model card. Il pilota si lancia quindi con `--extension-used`.
