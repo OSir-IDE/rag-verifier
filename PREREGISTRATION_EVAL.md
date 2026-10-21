@@ -391,3 +391,18 @@ etichetta dell'holdout è stato visto. È committato prima di qualsiasi generazi
 
 Restano invariati: §2 (development, holdout vero, post-holdout), §5 (braccia), §7.1 (congelamento), §7.3 (controllo di
 qualità), §7.4 (esecuzione), §8 (generatore), la regola procedurale su `data/` e i limiti già dichiarati.
+
+### Emendamento 4 — 2026-10-21, prima del congelamento
+
+Fissa il prompt e la regola di estrazione del braccio A2 (Qwen diretto), che il §5 rimandava al congelamento.
+
+- **Prompt**: il testo `DIRECT_PROMPT` di `evalgen/direct_prompt.py` al commit 7715db7 (SHA-256 del testo:
+  `35697eef71b6494bd6cdabd6a682c83d89cacff09db3e880ff5f574abfe8bfdd`). Il prompt contiene il claim e le prime tre
+  evidenze nell'ordine del ranker (`build_prompt`).
+- **Regola di estrazione** (`extract_label`), che **sostituisce** la descrizione del §5 ("un oggetto JSON con una delle
+  4 etichette, oppure l'etichetta come parola isolata"): vale la **prima occorrenza di `LABEL:` seguita da
+  un'etichetta valida** (`entailment`, `contradiction`, `conflict`, `neutral`), senza distinguere le maiuscole, con
+  spazi facoltativi dopo i due punti e con l'etichetta come parola intera. In ogni altro caso l'output è
+  **`unparseable`** e conta come **errore**.
+- **Invariato**: una sola generazione per claim, senza tentativi ripetuti; il numero di output `unparseable` si
+  riporta.
