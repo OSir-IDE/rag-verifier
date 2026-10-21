@@ -338,3 +338,53 @@ Questo emendamento è committato **prima** di scaricare qualsiasi documento nuov
 7. **Estensione unica.** Questo emendamento **consuma l'estensione concessa una sola volta** dalla regola del §4.4
    (passo 3). Se il nuovo pilota darà n_proiettato < 150, l'holdout non si costruisce e si riporta che le ancore
    numeriche sono troppo rare anche nelle model card. Il pilota si lancia quindi con `--extension-used`.
+
+### Emendamento 3 — 2026-10-21 — DEVIAZIONE dalla regola del §4.4
+
+**Questo emendamento è una deviazione dichiarata dalla preregistrazione, non un emendamento previsto da essa.** La
+regola del §4.4 (passo 3), dopo l'estensione consumata dall'emendamento 2, prescrive di non costruire l'holdout. Qui si
+decide di costruirlo comunque, con uno stato dell'analisi diverso. La decisione è presa **dopo** aver visto il
+risultato del pilota (dati di development) e **prima** di qualsiasi generazione dell'holdout: nessun claim, evidenza o
+etichetta dell'holdout è stato visto. È committato prima di qualsiasi generazione.
+
+1. **Risultato primario: il pilota.** Il risultato del pilota di fattibilità si riporta come risultato primario dello
+   studio, non come passo preliminare.
+   - Configurazione: `tools/pilot_feasibility.py dev_docs --holdout-documents 60 --extension-used
+     --exclude-organizations vllm-project huggingface` (commit 86a7035).
+   - Documenti nel calcolo: 15 model card (`allenai` 2, `microsoft` 1, `ibm-granite` 4, `HuggingFaceTB` 4,
+     `deepseek-ai` 4), circa 980 frasi.
+   - Copertura per tipo di ancora: **20 frasi candidate nell'ambito su circa 980**. Di queste, 16 sono conteggi di
+     token e 4 punteggi; KiB, intervallo k e polarità sono a 0. Fuori ambito: 20 (9 percentuali, 7 date,
+     4 dimensioni). Scartate per più quantità nella stessa frase: 7.
+   - Resa dopo i controlli automatici: 1,33 claim per documento in media (9 documenti su 15 danno 0, il massimo è
+     6). n_proiettato = 80 per 60 documenti di holdout. Escludendo anche `allenai` e `microsoft`, autori
+     dell'holdout: 12 documenti, resa 1,00, n_proiettato 60.
+2. **L'holdout si costruisce comunque**, con le fonti e la selezione dell'emendamento 2 (10 autori, al massimo 6
+   model card ciascuno, fino a 60 documenti), e con **il n che la resa permette**, stimato tra 60 e 80 claim
+   nell'ambito.
+   - Regola operativa: il generatore si lancia con le quote del §4.3 per n = 150 come tetto. Si accetta la quota
+     mancante (`SHORTFALL`) e si riportano i conteggi ottenuti per strato, senza rigenerare per avvicinarsi a un
+     numero.
+   - Il controllo a campione (§7.3) resta invariato, compresa la regola di al massimo una rigenerazione.
+3. **Lo stato dell'analisi diventa DESCRITTIVO.**
+   - Nessuna ipotesi confermativa e nessuna formulazione del tipo "A è migliore di B".
+   - Si riportano: accuratezza di ogni braccio con intervallo di Wilson al 95%, matrice di confusione, risultati per
+     autore e per tipo di ancora, numero di casi discordanti per coppia di braccia.
+   - Il McNemar esatto appaiato si riporta solo come descrizione, senza soglia di significatività e senza correzione
+     per confronti multipli.
+   - Le regole di decisione del §7.2 e la gerarchia primaria/secondarie del §6 non si applicano più.
+4. **H1–H4 (§3) declassate a domande esplorative.** Restano come domande a cui l'analisi descrittiva risponde in parte,
+   non come ipotesi da confermare o respingere.
+5. **Limiti.**
+   - **n ridotto** (60–80 claim nell'ambito attesi, cioè circa 12–16 per strato): intervalli di confidenza ampi.
+     Con n = 80 e un'accuratezza osservata dell'80%, l'intervallo di Wilson al 95% va da circa 70% a 87%.
+   - **Resa concentrata in pochi documenti**: nel pilota 9 documenti su 15 non danno claim e uno ne dà 6. I claim
+     dell'holdout verranno probabilmente da pochi documenti e pochi autori, quindi non sono indipendenti.
+   - **Solo token e punteggi**: KiB, intervallo k e polarità sono assenti o quasi; i risultati non dicono nulla sulle
+     altre ancore.
+   - **Sovrapposizione di autori** `allenai` e `microsoft` tra development e holdout (emendamento 2, punto 6).
+   - **Deviazione decisa dopo aver visto il pilota**: anche se l'holdout non è stato visto, la scelta di procedere
+     dipende da un risultato di development. Va riportata insieme ai risultati.
+
+Restano invariati: §2 (development, holdout vero, post-holdout), §5 (braccia), §7.1 (congelamento), §7.3 (controllo di
+qualità), §7.4 (esecuzione), §8 (generatore), la regola procedurale su `data/` e i limiti già dichiarati.
