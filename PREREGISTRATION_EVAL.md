@@ -437,3 +437,16 @@ ora dopo la prima lettura: la differenza è accettata e il file nuovo è l'unico
 **Conseguenze attese.** Gli autori con modelli convertiti tra i candidati (zai-org, internlm) possono perdere uno o due
 modelli rispetto alla prima esecuzione; il numero reale di documenti è registrato nel manifest e il generatore lavora
 con quello (emendamento 3).
+
+## Registro dei file dell'holdout — 2026-10-21
+
+- **Documenti scaricati: 54**, nessuna esclusione al download.
+- **Per autore**: mistralai 6, openai 2, zai-org 6, microsoft 6, allenai 6, baidu 6, MiniMaxAI 4, internlm 6,
+  XiaomiMiMo 6, ByteDance-Seed 6.
+- **Strumento**: `tools/fetch_model_cards.py` al commit 16f3549 (regola dell'emendamento 2 con i marcatori
+  dell'emendamento 5).
+- **SHA-256 dei file**, registrati da Orfeo:
+  - `candidates.json`: `A9D69D2F607EAD98C8023E59DD66A41B46BFFD3424370D71E9FFA035B91DA421`
+  - `documents.json`: `1CE6B3420AE07F547B137CC1E25F2EEB00810B9260AC17AC75D4504BB62B6165`
+- I testi dei documenti non sono nel repository: stanno in `data/`, esclusa da git. Il manifest con lo SHA-256 di
+  ogni testo è `documents.json`.
