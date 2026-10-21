@@ -18,14 +18,16 @@ UNPARSEABLE = "unparseable"
 
 N_EVIDENCE = 3
 
-# Text provided by Orfeo; frozen with the code (§7.1).
+# Text provided by Orfeo; frozen with the code (§7.1). Revision 1/3
+# (2026-10-21): label definitions rewritten, conflict first, because
+# conflict was never predicted on the pilot (0/18).
 DIRECT_PROMPT = """\
 You will be given a claim and up to three evidence sentences. Decide how the evidence relates to the claim.
 
 Labels:
+- conflict: the evidence contains both a sentence that supports the claim and a sentence that contradicts it, for example two sentences about the same subject and attribute that give different values, one of them matching the claim. Check every evidence sentence before answering; if both kinds are present, the answer is conflict, even when one sentence matches the claim exactly.
 - entailment: at least one evidence sentence states the same thing as the claim, including its specific values, and no evidence sentence contradicts it.
 - contradiction: at least one evidence sentence is about the same subject and the same attribute as the claim but gives a different value or the opposite status, and no evidence sentence supports the claim.
-- conflict: some evidence sentences support the claim and others contradict it.
 - neutral: no evidence sentence is about the same subject and attribute as the claim, so the claim can be neither supported nor contradicted.
 
 Claim: {claim}
