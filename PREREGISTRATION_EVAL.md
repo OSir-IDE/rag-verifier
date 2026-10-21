@@ -270,4 +270,19 @@ output non interpretabili di Qwen diretto contati come errore (§5); regola proc
 
 ## Emendamenti
 
-Nessuno.
+### Emendamento 1 — 2026-10-21, prima di qualsiasi holdout
+
+- **Cosa cambia**: il rilevatore del generatore (`evalgen/detector.py`), e con lui l'operatore di scala
+  (`evalgen/operators.py`), riconosce nei conteggi di token anche i suffissi di grandezza **B** (10⁹) e **T** (10¹²),
+  oltre a K e M già presenti: per esempio "50B tokens", "3.9T tokens", "5T tokens". Convenzione invariata:
+  K = 1.000.
+- **Perché**: il pilota di fattibilità (§4.4) sui documenti di development in `dev_docs/` (9 documenti, circa 6.500
+  frasi) mostrava quantità di token con suffisso B o T non riconosciute. Una diagnosi riga per riga ha trovato 19
+  quantità con suffisso su 10 righe: 6 righe perse dal rilevatore, 2 righe di tabella markdown, 2 già candidate.
+- **Quando e su quali dati**: modifica fatta e verificata solo su dati di development, **prima** di generare o vedere
+  qualsiasi holdout. La lista dei documenti dell'holdout non è stata letta.
+- **Cosa non cambia**: ipotesi, strati, quote, regole di decisione, analisi e soglie. Le righe di tabella markdown
+  restano escluse dalla divisione in frasi: contengono più quantità per riga e non sono frasi con soggetto.
+- **Effetto atteso**: piccolo. Le nuove candidate sono poche e in parte frammenti senza soggetto ("50B tokens"),
+  che il controllo a campione (§7.3) dovrà valutare.
+- **Commit**: c5fb719.
