@@ -333,6 +333,19 @@ def test_irregular_whitespace_in_anchor_does_not_crash_verify():
     )
 
 
+def test_token_count_with_suffix_is_verified_end_to_end():
+
+    support = "Pretraining used 50B tokens."
+    contradiction = "Pretraining used 100B tokens."
+
+    relation = FakeRelationVerifier(accepted=[support, contradiction])
+    verifier = RAGVerifier(relation)
+
+    assert verifier.verify("Pretraining used 50B tokens.", [support]).verdict == "entailment"
+    assert verifier.verify("Pretraining used 50B tokens.", [contradiction]).verdict == "contradiction"
+    assert relation.calls[0]["masked_claim"] == "Pretraining used <ANCHOR>."
+
+
 # ============================================================
 # RANKING AND TOP-K
 # ============================================================

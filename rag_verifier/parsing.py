@@ -1,4 +1,5 @@
 import re
+from decimal import Decimal
 
 
 NUMBER_WORDS = {
@@ -49,6 +50,46 @@ SCORE_PATTERN = (
     r"\b"
     r"(?!\s*/\s*\d)"
 )
+
+
+# Token counts: "8,192 tokens" (plain) or "128K tokens", "3.9T tokens",
+# "1M token", "32k-token" (magnitude suffix, v0.2.1). Suffixes are
+# decimal: 128K = 128,000, not 131,072.
+TOKEN_PATTERN = (
+    r"(\d[\d,]*)\s+"
+    r"(?:context\s+)?tokens\b"
+)
+
+SUFFIXED_TOKEN_PATTERN = (
+    r"(?<![\w.])(\d+(?:\.\d+)?)\s*([kmbt])(?:\s+|-)?"
+    r"(?:context\s+)?tokens?\b"
+)
+
+TOKEN_MAGNITUDES = {
+    "k": 10 ** 3,
+    "m": 10 ** 6,
+    "b": 10 ** 9,
+    "t": 10 ** 12,
+}
+
+
+def _token_counts(text):
+
+    """
+    Every token count in `text` as (start, surface, value), in text
+    order, in both the plain and the suffixed form.
+    """
+
+    found = []
+
+    for match in re.finditer(TOKEN_PATTERN, text, flags=re.IGNORECASE):
+        found.append((match.start(), match.group(0), int(match.group(1).replace(",", ""))))
+
+    for match in re.finditer(SUFFIXED_TOKEN_PATTERN, text, flags=re.IGNORECASE):
+        value = Decimal(match.group(1)) * TOKEN_MAGNITUDES[match.group(2).lower()]
+        found.append((match.start(), match.group(0), int(value) if value == value.to_integral() else float(value)))
+
+    return sorted(found, key=lambda count: count[0])
 
 
 def normalize_space(text):
@@ -265,21 +306,14 @@ def extract_anchor(text):
     # TOKEN VALUE
     # ========================================================
 
-    matches = list(
-        re.finditer(
-            r"(\d[\d,]*)\s+"
-            r"(?:context\s+)?tokens\b",
-
-            text,
-
-            flags=re.IGNORECASE,
-        )
+    counts = _token_counts(
+        text
     )
 
 
-    if matches:
+    if counts:
 
-        match = matches[
+        _, surface, value = counts[
             -1
         ]
 
@@ -289,16 +323,10 @@ def extract_anchor(text):
                 "token_value",
 
             "surface":
-                match.group(0),
+                surface,
 
             "value":
-                int(
-                    match.group(1)
-                    .replace(
-                        ",",
-                        "",
-                    )
-                ),
+                value,
         }
 
 
@@ -579,26 +607,12 @@ def comparable_values(
 
     elif kind == "token_value":
 
-        matches = re.finditer(
-            r"(\d[\d,]*)\s+"
-            r"(?:context\s+)?tokens\b",
-
-            text,
-
-            flags=re.IGNORECASE,
-        )
-
-
-        for match in matches:
+        for _, _, value in _token_counts(
+            text
+        ):
 
             values.append(
-                int(
-                    match.group(1)
-                    .replace(
-                        ",",
-                        "",
-                    )
-                )
+                value
             )
 
 

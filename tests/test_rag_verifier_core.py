@@ -455,6 +455,78 @@ def test_date_in_evidence_does_not_make_score_ambiguous():
 
 
 # ============================================================
+# TOKEN COUNTS WITH A MAGNITUDE SUFFIX (v0.2.1)
+# ============================================================
+
+@pytest.mark.parametrize(
+    "text, value",
+    [
+        ("The model supports 128K tokens.", 128_000),
+        ("Pretraining used 50B tokens.", 50_000_000_000),
+        ("The mix has 3.9T tokens.", 3_900_000_000_000),
+        ("It has a 1M token context.", 1_000_000),
+        ("It supports 128K token context length.", 128_000),
+        ("It was trained with 8k tokens per batch.", 8_000),
+        ("It has a 32k-token context window.", 32_000),
+        ("The window is 1.5K tokens.", 1_500),
+    ],
+)
+def test_extract_anchor_token_count_with_suffix(text, value):
+
+    signature = extract_anchor(text)
+
+    assert signature["kind"] == "token_value"
+    assert signature["value"] == value
+
+
+def test_comparable_values_token_count_with_suffix():
+
+    values = comparable_values(
+        "Stage one used 50B tokens; the context grew to 128K tokens.",
+        {"kind": "token_value"},
+    )
+
+    assert values == [50_000_000_000, 128_000]
+
+
+@pytest.mark.parametrize(
+    "evidence, verdict",
+    [
+        ("Pretraining used 50B tokens.", "entailment"),
+        ("Pretraining used 100B tokens.", "contradiction"),
+        ("Pretraining used 50,000,000,000 tokens.", "entailment"),
+    ],
+)
+def test_symbolic_verdict_token_count_with_suffix(evidence, verdict):
+
+    result = symbolic_verdict(
+        claim="Pretraining used 50B tokens.",
+        evidence=evidence,
+        relation_match=True,
+    )
+
+    assert result["verdict"] == verdict
+
+
+@pytest.mark.parametrize(
+    "claim, expected",
+    [
+        ("It supports 128K token context length.", "It supports <ANCHOR> context length."),
+        ("Pretraining used 3.9T tokens.", "Pretraining used <ANCHOR>."),
+    ],
+)
+def test_mask_anchor_token_count_with_suffix(claim, expected):
+
+    assert mask_anchor(claim, extract_anchor(claim)) == expected
+
+
+def test_plain_token_counts_are_unchanged():
+
+    assert extract_anchor("It began at 8,192 tokens.")["value"] == 8192
+    assert comparable_values("It used 8192 tokens.", {"kind": "token_value"}) == [8192]
+
+
+# ============================================================
 # MASKING
 # ============================================================
 
