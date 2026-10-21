@@ -385,6 +385,9 @@ etichetta dell'holdout è stato visto. È committato prima di qualsiasi generazi
    - **Sovrapposizione di autori** `allenai` e `microsoft` tra development e holdout (emendamento 2, punto 6).
    - **Deviazione decisa dopo aver visto il pilota**: anche se l'holdout non è stato visto, la scelta di procedere
      dipende da un risultato di development. Va riportata insieme ai risultati.
+6. **Strato parafrasato** (deroga al minimo di 50 del §4.2). Le parafrasi si accettano quante se ne ottengono dopo il
+   controllo automatico del valore dell'ancora, e il loro numero si riporta. Nessuna rigenerazione per raggiungere 50.
+   Sotto 20 parafrasi accettate, lo strato si riporta solo come osservazione qualitativa, senza accuratezze.
 
 Restano invariati: §2 (development, holdout vero, post-holdout), §5 (braccia), §7.1 (congelamento), §7.3 (controllo di
 qualità), §7.4 (esecuzione), §8 (generatore), la regola procedurale su `data/` e i limiti già dichiarati.
