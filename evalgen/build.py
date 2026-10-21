@@ -308,6 +308,42 @@ def _construct(view, source, stratum, group, config, rng):
     }, None
 
 
+def constructible_strata(documents, config, group):
+
+    """
+    For the feasibility pilot: per document, one frozenset per
+    candidate sentence of `group` with the strata that sentence can be
+    built into. Each stratum is tried independently, with the same
+    derived seeds as generate().
+    """
+
+    result = {}
+
+    for document in documents:
+
+        view = _DocumentView.build(document)
+        sentences = []
+
+        for index, candidate in enumerate(view.candidates):
+
+            if candidate.group != group:
+                continue
+
+            strata = set()
+
+            for stratum in STRATA:
+                rng = random.Random(derive_seed(config.seed, view.doc_id, index, stratum))
+                item, _ = _construct(view, index, stratum, group, config, rng)
+                if item is not None:
+                    strata.add(stratum)
+
+            sentences.append(frozenset(strata))
+
+        result[document.doc_id] = sentences
+
+    return result
+
+
 # ============================================================
 # GENERATION
 # ============================================================
