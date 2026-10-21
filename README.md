@@ -3,7 +3,7 @@
 Checks a claim against retrieved evidence sentences and labels the relation as
 `entailment`, `contradiction`, `neutral` or `conflict`.
 
-Built for the LUISS course "AI Frontiers: Large Language Models". Version 0.2.0.
+Built for the LUISS course "AI Frontiers: Large Language Models". Version 0.2.1.
 
 > **About results.** The experimental results of this project concern v0.1
 > (commit `e046cd1`) and are not reproduced with this code. This README reports
@@ -19,7 +19,8 @@ For each claim, the pipeline (`RAGVerifier`):
    threshold. Without a ranker, the input order is kept.
 2. **Extracts an anchor** from the claim: the specific value or status being
    claimed. Five kinds are recognised: scores (`7/10`, `7 out of 10`), k-ranges
-   (`2k to 5k`), sizes in KiB, token counts (`8,192 tokens`) and polarity
+   (`2k to 5k`), sizes in KiB, token counts (`8,192 tokens`, `128K tokens`,
+   `3.9T tokens`) and polarity
    (a fixed list of phrases such as `was usable` / `not usable`). A claim
    without an anchor is `neutral` and no model is called.
 3. **Checks the relation** for each evidence sentence: the claim with the anchor
@@ -41,6 +42,14 @@ For each claim, the pipeline (`RAGVerifier`):
   everything else is `neutral`. If a claim has several anchors, only one is
   checked. Values written in other formats (e.g. `72KB`, `seventy-two KiB`)
   are not recognised.
+- **Anchor priority.** Scores are looked for before token counts: in a claim
+  about tokens that also contains an `X/Y` pair, the score is taken as the
+  anchor.
+- **Score forms.** Only `X/Y` and `X out of Y` are scores; forms such as
+  `X of Y` are not recognised.
+- **Decimal token suffixes.** `K`, `M`, `B`, `T` are powers of ten: `128K tokens`
+  is 128,000, so a claim of `128K tokens` against evidence of `131,072 tokens`
+  is a contradiction.
 - **English only.** Polarity phrases, number words (`one` to `ten`), `out of`
   and the prompts are English. Symbolic anchors such as `7/10` or `72 KiB` are
   matched in any language, but non-English claims are untested.
@@ -143,6 +152,18 @@ python -m pytest -q -m gpu
 They load the CrossEncoder (CPU) and Qwen (CUDA) once per session. One case
 (`score-contradiction`) is marked `xfail`: the relation gate discards the
 contradicting evidence, a behaviour already present in v0.1.
+
+## Changelog
+
+- **0.2.1** (2026-10-21): token counts with a magnitude suffix are recognised
+  as anchors and values, integers and decimals (`128K tokens`, `50B tokens`,
+  `3.9T tokens`, `1M token`, `32k-token`), normalised with K = 10³, M = 10⁶,
+  B = 10⁹, T = 10¹². Found on the development pilot, where 10 of 11 wrong
+  `neutral` answers came from claims the parser could not read. Anchor priority
+  and score forms are unchanged (see Limitations).
+- **0.2.0**: tests, fixes of the bugs found by the audit (`AUDIT.md` §6.4),
+  packaging, single version, pinned model revisions.
+- **v0.1** (commit `e046cd1`): the snapshot the experimental results refer to.
 
 ## Repository layout
 
