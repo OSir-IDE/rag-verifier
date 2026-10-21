@@ -63,6 +63,12 @@ class Quantity:
     start: int
     end: int
     surface: str
+    # (start, end) of each number inside `surface`, in order
+    # ("7 out of 10" -> the spans of "7" and "10"), and the magnitude
+    # suffix of a token count ("T" in "3.9T tokens"). Operators edit
+    # these spans instead of searching the surface again.
+    numbers: tuple = ()
+    magnitude: object = None
 
     @property
     def in_scope(self):
@@ -91,7 +97,8 @@ MAGNITUDES = {
     "t": 1_000_000_000_000,
 }
 
-MAGNITUDE_SUFFIX = "([" + "".join(f"{s}{s.upper()}" for s in MAGNITUDES) + "])"
+# Named group, so detect() can tell it apart from the number groups.
+MAGNITUDE_SUFFIX = "(?P<magnitude>[" + "".join(f"{s}{s.upper()}" for s in MAGNITUDES) + "])"
 
 
 def _scaled(number, suffix):
@@ -110,7 +117,8 @@ def _scaled(number, suffix):
 # ============================================================
 #
 # (kind, compiled pattern, value function). Listed in priority
-# order: when two matches overlap, the earlier kind wins.
+# order: when two matches overlap, the earlier kind wins. Every
+# unnamed group is a number; the only named group is the magnitude.
 
 def _score_value(match):
 
@@ -234,6 +242,8 @@ def detect(text):
 
     for priority, (kind, pattern, value_fn) in enumerate(PATTERNS):
 
+        magnitude_group = pattern.groupindex.get("magnitude")
+
         for match in pattern.finditer(text):
 
             value = value_fn(match)
@@ -241,12 +251,20 @@ def detect(text):
             if value is None:
                 continue
 
+            numbers = tuple(
+                (match.start(group) - match.start(), match.end(group) - match.start())
+                for group in range(1, pattern.groups + 1)
+                if group != magnitude_group and match.group(group) is not None
+            )
+
             candidates.append((priority, match.start(), Quantity(
                 kind=kind,
                 value=value,
                 start=match.start(),
                 end=match.end(),
                 surface=match.group(0),
+                numbers=numbers,
+                magnitude=match.group(magnitude_group) if magnitude_group else None,
             )))
 
     for _, _, quantity in sorted(candidates, key=lambda item: (item[0], item[1])):

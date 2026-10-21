@@ -16,7 +16,6 @@ import re
 from dataclasses import dataclass
 
 from .detector import (
-    MAGNITUDE_SUFFIX,
     MAGNITUDES,
     NUMBER_WORDS,
     POLARITY_KIND,
@@ -63,8 +62,6 @@ SUBJECT_PATTERN = re.compile(
 )
 
 MAX_SUBJECT_WORDS = 8
-
-_NUMBER_TOKEN = re.compile(r"\d[\d,]*(?:\.\d+)?", re.IGNORECASE)
 
 _WORDS_BY_VALUE = {value: word for word, value in NUMBER_WORDS.items()}
 
@@ -122,11 +119,8 @@ def _check(text, kind, new_value):
 # VALUE OPERATORS
 # ============================================================
 
-_SCORE_PARTS = re.compile(
-    r"^(?P<x>\d+|[a-z]+)(?P<middle>.*?)(?P<y>\d+|[a-z]+)$",
-    re.IGNORECASE,
-)
-
+# The value operators edit the number spans the detector recorded in
+# Quantity.numbers; they never search the surface again.
 
 def _score(sentence, quantity, rng):
 
@@ -137,18 +131,17 @@ def _score(sentence, quantity, rng):
         return None
 
     new_x = rng.choice(choices)
-    parts = _SCORE_PARTS.match(quantity.surface)
+    start, end = quantity.numbers[0]
+    x_text = quantity.surface[start:end]
 
-    if parts.group("x").isdigit() or new_x not in _WORDS_BY_VALUE:
+    if x_text.isdigit() or new_x not in _WORDS_BY_VALUE:
         rendered = str(new_x)
     else:
         rendered = _WORDS_BY_VALUE[new_x]
-        if parts.group("x")[0].isupper():
+        if x_text[0].isupper():
             rendered = rendered.capitalize()
 
-    surface = rendered + parts.group("middle") + parts.group("y")
-
-    return "score_numerator", surface, (new_x, y)
+    return "score_numerator", _replace(quantity.surface, start, end, rendered), (new_x, y)
 
 
 def _k_range(sentence, quantity, rng):
@@ -168,12 +161,12 @@ def _k_range(sentence, quantity, rng):
         return None
 
     new_lo, new_hi = rng.choice(sorted(set(options)))
-    tokens = list(_NUMBER_TOKEN.finditer(quantity.surface))
-    first, second = tokens[0], tokens[1]
+    (lo_start, lo_end), (hi_start, hi_end) = quantity.numbers
 
+    # Replace the upper bound first, so the lower bound's span stays valid.
     surface = quantity.surface
-    surface = _replace(surface, second.start(), second.end(), _format_like(new_hi, second.group(0)))
-    surface = _replace(surface, first.start(), first.end(), _format_like(new_lo, first.group(0)))
+    surface = _replace(surface, hi_start, hi_end, _format_like(new_hi, surface[hi_start:hi_end]))
+    surface = _replace(surface, lo_start, lo_end, _format_like(new_lo, surface[lo_start:lo_end]))
 
     return "k_range_shift", surface, (_clean(new_lo), _clean(new_hi))
 
@@ -185,15 +178,12 @@ def _clean(value):
     return int(value) if float(value).is_integer() else value
 
 
-_SUFFIX = re.compile(r"^(\d[\d,]*(?:\.\d+)?)\s*" + MAGNITUDE_SUFFIX + r"?(?![a-zA-Z])")
-
-
 def _scale(sentence, quantity, rng):
 
-    token_match = _SUFFIX.match(quantity.surface)
-    token = token_match.group(1)
-    suffix = token_match.group(2) if quantity.kind in ("tokens", "rate") else None
-    unit = MAGNITUDES.get((suffix or "").lower(), 1)
+    start, end = quantity.numbers[0]
+    token = quantity.surface[start:end]
+    # Only token counts and rates carry a magnitude ("3.9T tokens").
+    unit = MAGNITUDES.get((quantity.magnitude or "").lower(), 1)
 
     shown = float(token.replace(",", ""))
 
@@ -204,8 +194,7 @@ def _scale(sentence, quantity, rng):
         new_value = _clean(new_shown * unit)
 
         if new_value != quantity.value and new_value > 0:
-            surface = rendered + quantity.surface[len(token):]
-            return "scale_factor", surface, new_value
+            return "scale_factor", _replace(quantity.surface, start, end, rendered), new_value
 
     return None
 

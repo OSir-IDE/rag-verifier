@@ -58,6 +58,26 @@ def test_value_operator_changes_value_and_keeps_kind(sentence, seed):
 
 
 @pytest.mark.parametrize(
+    "sentence",
+    [
+        "It can run inference on one image with under 1GB of GPU RAM.",
+        "Latency was 35ms on average.",
+        "The cache used 512KiB per shard.",
+    ],
+)
+def test_value_operator_handles_units_attached_to_the_number(sentence):
+
+    quantity = _quantity(sentence)
+    perturbation = perturb_value(sentence, quantity, random.Random(0))
+
+    assert perturbation is not None
+    assert _quantity(perturbation.text).kind == quantity.kind
+    assert _quantity(perturbation.text).value == perturbation.new_value != quantity.value
+    # The unit stays attached, as in the original.
+    assert quantity.surface[-2:] == _quantity(perturbation.text).surface[-2:]
+
+
+@pytest.mark.parametrize(
     "sentence, pattern",
     [
         ("Pretraining used 50B tokens.", r"\d+B tokens"),

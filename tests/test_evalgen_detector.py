@@ -56,6 +56,25 @@ def test_billion_and_trillion_token_suffixes(text, expected):
     assert _kinds(text) == expected
 
 
+@pytest.mark.parametrize(
+    "text, numbers, magnitude",
+    [
+        ("under 1GB of RAM", ["1"], None),
+        ("Latency was 35ms.", ["35"], None),
+        ("The mix has 3.9T tokens.", ["3.9"], "T"),
+        ("It handles 8,192 tokens.", ["8,192"], None),
+        ("It solved seven out of twelve tasks.", ["seven", "twelve"], None),
+        ("The window was 2K–5K.", ["2", "5"], None),
+    ],
+)
+def test_quantity_carries_number_spans_and_magnitude(text, numbers, magnitude):
+
+    (quantity,) = detect(text)
+
+    assert [quantity.surface[start:end] for start, end in quantity.numbers] == numbers
+    assert quantity.magnitude == magnitude
+
+
 def test_surface_and_span_point_into_the_text():
 
     text = "Context grew to 8,192 tokens today."
