@@ -155,6 +155,28 @@ def test_small_cap_limits_documents_and_reports_shortfall(docs_folder, tmp_path)
     assert manifest["exclusions"]["document_cap"] > 0
 
 
+def test_scarce_sentences_are_spread_in_proportion_to_quotas(docs_folder, tmp_path):
+
+    # 6 documents x 4 claims = 24 in-scope claims against quotas for 300:
+    # the shortfall regime of amendment 3.
+    config = GenerationConfig(
+        seed=7,
+        in_scope_quotas=default_quotas(300),
+        out_of_scope_quotas=default_quotas(0),
+        max_per_document=4,
+    )
+
+    manifest = build(docs_folder, config, tmp_path / "out")
+    produced = manifest["produced"]["in_scope"]
+    quotas = default_quotas(300)
+    total = sum(produced.values())
+
+    assert total == 24
+    for stratum, quota in quotas.items():
+        expected = total * quota / 300
+        assert abs(produced.get(stratum, 0) - expected) <= 1, (stratum, produced)
+
+
 def test_ids_are_sequential_and_unique(docs_folder, tmp_path):
 
     build(docs_folder, _config(), tmp_path / "out")

@@ -414,9 +414,12 @@ def generate(documents, config, paraphraser=None):
                 continue
 
             if remaining is not None:
+                # Least-filled stratum first, in proportion to its quota:
+                # with too few sentences (amendment 3) the strata still
+                # share them as the quotas do.
                 order = sorted(
                     (s for s in STRATA if remaining[s] > 0),
-                    key=lambda s: (-remaining[s], STRATA.index(s)),
+                    key=lambda s: (-remaining[s] / quotas[s], STRATA.index(s)),
                 )
             else:
                 order = sorted(STRATA, key=lambda s: (produced[group][s], STRATA.index(s)))
