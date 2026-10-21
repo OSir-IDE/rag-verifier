@@ -480,6 +480,38 @@ interpretabile.
 **Prompt congelato**: quello del commit a4ba5b2. L'emendamento 4 resta valido per la regola di estrazione; per il
 prompt, il commit a4ba5b2 e il suo SHA-256 sostituiscono il commit 7715db7 e l'hash `35697eef…` indicati lì.
 
+### Emendamento 8 — 2026-10-21 — v0.2.1: conteggi di token con suffisso K/M/B/T
+
+**Motivo.** Nel pilota `dev_runs/pilot_c5ffa47` (development: seed 1, `dev_docs/`, item rigenerati dopo
+l'emendamento 6), A1 ha risposto `neutral` su 11 claim nell'ambito che non sono neutral (4 conflict, 3 contradiction,
+4 entailment). In **10 casi su 11** l'astensione è dovuta al parser di `rag_verifier/parsing.py`, che non trova
+nessuna ancora nel claim: 9 sono conteggi di token con suffisso (K 3, B 3, T 2, M 1) e 1 è un punteggio in una forma
+non riconosciuta. Nel caso restante il parser trova un'ancora, ma di tipo punteggio invece dei token. Senza ancora la
+pipeline restituisce `neutral` senza consultare il filtro di relazione.
+
+**Cosa cambia** (commit della correzione: b9a432e; versione: 5eb1fe7; tag locale `v0.2.1` su 5eb1fe7):
+- `rag_verifier/parsing.py` riconosce come ancora e come valore i conteggi di token con suffisso K/M/B/T, interi e
+  decimali (`128K tokens`, `50B tokens`, `3.9T tokens`, `1M token`, `32k-token`), normalizzati al valore numerico con
+  K = 10³, M = 10⁶, B = 10⁹, T = 10¹² (128K vale 128.000, non 131.072). Il confronto simbolico e `mask_anchor` gestiscono
+  la nuova forma.
+- Versione del pacchetto: 0.2.1, con CHANGELOG nel README.
+- **Il codice congelato diventa v0.2.1** (tag `v0.2.1`), al posto di v0.2.0.
+
+**Cosa non cambia.** La priorità delle ancore (il punteggio prima dei token) e le forme del punteggio riconosciute
+(`X/Y`, `X out of Y`): i due casi del pilota che dipendono da queste regole restano e sono documentati come limiti nel
+README. Non cambiano nemmeno filtro di relazione, prompt, ranker, revision dei modelli, generatore, quote e analisi.
+
+**Conseguenza dichiarata.** Con la normalizzazione decimale, un claim di `128K tokens` contro un'evidenza di
+`131,072 tokens` risulta una contraddizione.
+
+**Il finding su v0.2.0 resta registrato.** Sul pilota v0.2.0 non leggeva i conteggi di token con suffisso, la forma
+più comune delle ancore nell'ambito nelle model card, e rispondeva `neutral` su quei claim. Questo è un risultato di
+development su v0.2.0 e si riporta come tale. Dopo la correzione, sugli stessi 11 claim il parser trova un'ancora del
+tipo giusto in 9 casi (controllo del parser, senza rilanciare modelli); le prove di A1 sul pilota restano quelle fatte
+con v0.2.0.
+
+**Quando.** Su dati di development, prima del tag di congelamento e di qualsiasi generazione dell'holdout.
+
 ## Registro dei file dell'holdout — 2026-10-21
 
 - **Documenti scaricati: 54**, nessuna esclusione al download.
