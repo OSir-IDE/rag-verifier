@@ -36,11 +36,26 @@ def main(argv=None):
     parser.add_argument("--n-paraphrase", type=int, default=50)
     parser.add_argument("--extension-used", action="store_true",
                         help="the holdout list was already extended once (§4.4 step 3)")
+    parser.add_argument("--exclude-organizations", nargs="+", default=[], metavar="ORG",
+                        help="leave out documents whose documents.json organization is one of these")
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--json", help="also write the report to this file")
     args = parser.parse_args(argv)
 
-    documents = load_documents(args.docs)
+    all_documents = load_documents(args.docs)
+    excluded_organizations = set(args.exclude_organizations)
+
+    for organization in sorted(excluded_organizations - {d.organization for d in all_documents}):
+        print(f"warning: organization not in documents.json: {organization}")
+
+    documents = [d for d in all_documents if d.organization not in excluded_organizations]
+    excluded = [d for d in all_documents if d.organization in excluded_organizations]
+
+    print(f"documents in the calculation: {len(documents)} (excluded: {len(excluded)})")
+    for document in documents:
+        print(f"  {document.doc_id} ({document.organization})")
+    if excluded:
+        print("excluded: " + ", ".join(f"{d.doc_id} ({d.organization})" for d in excluded))
 
     for problem in check_selection_criteria(documents):
         print(f"selection criteria: {problem}")
@@ -59,8 +74,7 @@ def main(argv=None):
 
     totals = sum(counts.values(), Counter())
 
-    print(f"pilot documents: {len(documents)}")
-    print("candidate sentences per kind (all pilot documents):")
+    print("candidate sentences per kind (documents in the calculation):")
     for key, value in sorted(totals.items()):
         print(f"  {key:<45} {value}")
 
@@ -82,6 +96,9 @@ def main(argv=None):
 
     if args.json:
         report = {
+            "excluded_organizations": sorted(excluded_organizations),
+            "included_documents": [d.doc_id for d in documents],
+            "excluded_documents": [d.doc_id for d in excluded],
             "candidate_counts": {doc_id: dict(sorted(c.items())) for doc_id, c in sorted(counts.items())},
             "candidate_totals": dict(sorted(totals.items())),
             "yield": {

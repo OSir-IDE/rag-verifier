@@ -141,6 +141,67 @@ def test_every_constructible_stratum_is_measured(docs_folder):
     assert not [w for w in warnings(projection, 300) if w.startswith("stratum")]
 
 
+def _two_organizations(docs_folder):
+
+    """
+    Rewrite documents.json so doc0, doc2, doc4 belong to "alpha"
+    and doc1, doc3, doc5 to "beta" (text and hashes unchanged).
+    """
+
+    path = docs_folder / "documents.json"
+    entries = json.loads(path.read_text(encoding="utf-8"))
+
+    for number, entry in enumerate(entries):
+        entry["organization"] = "alpha" if number % 2 == 0 else "beta"
+
+    path.write_text(json.dumps(entries), encoding="utf-8")
+
+    return docs_folder
+
+
+def test_cli_excludes_organizations_from_the_calculation(docs_folder, tmp_path, capsys):
+
+    from tools.pilot_feasibility import main
+
+    folder = _two_organizations(docs_folder)
+    report_path = tmp_path / "pilot.json"
+
+    assert main([
+        str(folder), "--holdout-documents", "40",
+        "--exclude-organizations", "beta",
+        "--json", str(report_path),
+    ]) == 0
+
+    output = capsys.readouterr().out
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+
+    assert "documents in the calculation: 3 (excluded: 3)" in output
+    for doc_id in ("doc0", "doc2", "doc4"):
+        assert f"{doc_id} (alpha)" in output
+
+    assert report["included_documents"] == ["doc0", "doc2", "doc4"]
+    assert report["excluded_documents"] == ["doc1", "doc3", "doc5"]
+    assert report["projection"]["n_pilot_documents"] == 3
+    assert report["candidate_totals"]["in_scope/kib"] == 18
+
+
+def test_cli_warns_about_unknown_organizations(docs_folder, capsys):
+
+    from tools.pilot_feasibility import main
+
+    folder = _two_organizations(docs_folder)
+
+    assert main([
+        str(folder), "--holdout-documents", "40",
+        "--exclude-organizations", "gamma",
+    ]) == 0
+
+    output = capsys.readouterr().out
+
+    assert "warning: organization not in documents.json: gamma" in output
+    assert "documents in the calculation: 6 (excluded: 0)" in output
+
+
 def test_cli_reports_decision_and_writes_json(docs_folder, tmp_path, capsys):
 
     from tools.pilot_feasibility import main
