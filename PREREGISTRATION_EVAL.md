@@ -438,6 +438,27 @@ ora dopo la prima lettura: la differenza è accettata e il file nuovo è l'unico
 modelli rispetto alla prima esecuzione; il numero reale di documenti è registrato nel manifest e il generatore lavora
 con quello (emendamento 3).
 
+### Emendamento 6 — 2026-10-21 — allocazione delle frasi agli strati sotto carenza
+
+**Cosa cambia.** Il generatore assegna ogni frase candidata allo strato con la quota **meno riempita in proporzione**
+(posti rimasti / quota; a parità, ordine degli strati), non più allo strato con più posti rimasti in valore assoluto.
+Se lo strato scelto non si costruisce, si passa al successivo come prima. Commit della correzione di
+`evalgen/build.py`: c5ffa47.
+
+**Perché.** Nel pilota su `dev_docs/` (seed 1, quote per n = 150, regime di carenza dell'emendamento 3) le 22 frasi
+candidate nell'ambito andavano tutte a entailment, contradiction e conflict, le quote più grandi, e i due strati neutral
+restavano a 0 senza essere mai tentati. `neutral_slot` era costruibile per tutte le 22 frasi. Le quote del §4.3 sono
+bilanciate per etichetta, e sotto carenza la vecchia regola non le rispettava più.
+
+**Effetto sul pilota** (solo development): nell'ambito 6 entailment, 5 contradiction, 5 conflict, 4 `neutral_slot`,
+2 `neutral_subject`, invece di 9, 9, 4, 0, 0. `neutral_subject` resta scarso perché l'euristica del soggetto (§8) lo
+trova in 2 frasi su 22; non viene modificata. Le esclusioni registrate passano da 63 a 86: contano i tentativi falliti
+per strato, non frasi perse, e ora `neutral_subject` viene tentato più spesso.
+
+**Quando e cosa non cambia.** Trovato e corretto su dati di development, prima di qualsiasi generazione dell'holdout.
+Quote, strati, tetto per documento, controllo a campione e analisi sono invariati; con frasi abbondanti tutte le quote
+si riempiono come prima.
+
 ## Registro dei file dell'holdout — 2026-10-21
 
 - **Documenti scaricati: 54**, nessuna esclusione al download.
