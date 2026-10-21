@@ -459,6 +459,27 @@ per strato, non frasi perse, e ora `neutral_subject` viene tentato più spesso.
 Quote, strati, tetto per documento, controllo a campione e analisi sono invariati; con frasi abbondanti tutte le quote
 si riempiono come prima.
 
+### Emendamento 7 — 2026-10-21 — prova del prompt di Qwen diretto sul pilota
+
+**Contesto.** Prova del prompt del braccio A2 sul pilota: seed 1, documenti di `dev_docs/`, 82 claim. **Il pilota è
+development**: le percentuali che seguono non sono risultati dello studio, servono solo a documentare la scelta del
+prompt.
+
+**Prompt originale** (commit 7715db7, SHA-256 `35697eef71b6494bd6cdabd6a682c83d89cacff09db3e880ff5f574abfe8bfdd`):
+0 output non interpretabili, ma l'etichetta conflict non è mai stata usata (0 su 18 claim conflict corretti).
+Controllo: in 18 casi su 18 la frase sorgente e la sua copia con il valore diverso erano entrambe nel top-3 del
+ranker, quindi non era un problema di ranking.
+
+**Revisione 1/3** (commit a4ba5b2, SHA-256 `bb015864defacd7e8657cca3c27880cf5d2da4daf4526dc43c80a5e3bf7484e5`):
+cambiano solo le definizioni delle etichette; formato della risposta e regola di estrazione sono invariati. Dopo la
+revisione: conflict corretto in 12 claim su 18, conflict risposto anche su 1 claim non conflict, nessun output non
+interpretabile.
+
+**Revisioni usate: 1 di 3. Non ne seguiranno altre.**
+
+**Prompt congelato**: quello del commit a4ba5b2. L'emendamento 4 resta valido per la regola di estrazione; per il
+prompt, il commit a4ba5b2 e il suo SHA-256 sostituiscono il commit 7715db7 e l'hash `35697eef…` indicati lì.
+
 ## Registro dei file dell'holdout — 2026-10-21
 
 - **Documenti scaricati: 54**, nessuna esclusione al download.
