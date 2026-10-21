@@ -47,26 +47,29 @@ Ordine di lavoro, un commit per modifica coerente, ogni correzione con un test c
 Versioni: il tag `v0.1` (e046cd1) è lo snapshot a cui si riferiscono i risultati sperimentali; il tag `v0.2.0` (fbda444)
 marca il codice corretto. I risultati sperimentali riguardano solo v0.1 e non sono riprodotti con v0.2.0.
 
-Comandi di test: `python -m pytest -q` è sicuro (407 test senza GPU; i 7 test `gpu` sono esclusi da `addopts`).
+Comandi di test: `python -m pytest -q` è sicuro (408 test senza GPU; i 7 test `gpu` sono esclusi da `addopts`).
 I test GPU (`-m gpu`) solo su richiesta di Orfeo, dopo aver controllato che il C1 non stia girando e che Ollama non occupi la VRAM.
 
 ## Stato del lavoro (2026-10-21)
 
 - **Compito 2, passi 1-4: fatti.**
-- **Passo 5: in corso.** `PREREGISTRATION_EVAL.md` con gli emendamenti 1-5 e il registro dei file dell'holdout.
+- **Passo 5: in corso.** `PREREGISTRATION_EVAL.md` con gli emendamenti 1-7 e il registro dei file dell'holdout.
 - **Fatti nel passo 5:** registro dei file dell'holdout (267db74); moduli di analisi ed esecuzione (7af0bc2, 3d6727b,
-  9c6d9ed, fe6832f).
+  9c6d9ed, fe6832f); allocazione proporzionale agli strati (c5ffa47, emendamento 6); prova del prompt di Qwen diretto
+  sul pilota, 1 revisione su 3, prompt congelato a a4ba5b2 (emendamento 7); prova di A1, A3 e A4 sul pilota
+  (`dev_runs\pilot_rev1`).
+- **Attenzione:** gli item del pilota in `dev_runs\` sono stati generati prima della correzione c5ffa47 e non hanno
+  claim neutral nell'ambito.
 - **L'holdout è fissato ma nessun claim esiste.** Nessuno deve leggere o stampare i testi di `data\holdout`.
 - **Decisioni sul piano di `tools/run_eval.py`:** due caricamenti separati di Qwen per A1 e A2; `max_new_tokens` = 32
   per A2; bootstrap a cluster per documento solo descrittivo; output grezzi di A2 salvati in `data\holdout\results\`.
 - **Passi che restano**, in ordine:
-  1. prova del prompt di Qwen diretto sul pilota (al massimo 3 revisioni);
-  2. prova di Mistral sul pilota;
-  3. tag di congelamento;
-  4. generazione;
-  5. controllo a campione;
-  6. esecuzione;
-  7. analisi.
+  1. prova di Mistral sul pilota;
+  2. tag di congelamento;
+  3. generazione;
+  4. controllo a campione;
+  5. esecuzione;
+  6. analisi.
 
 ## Regole sui risultati (non negoziabili)
 
