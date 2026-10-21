@@ -16,62 +16,7 @@ from evalgen.detector import IN_SCOPE_KINDS, OUT_OF_SCOPE_KINDS, detect, sentenc
 from evalgen.operators import find_subject
 
 
-SUBJECTS = [
-    "The cache index", "The optimizer state", "The tokenizer table",
-    "The router buffer", "The embedding store", "The scheduler queue",
-]
-
-
-def _document_text(doc_number):
-
-    """
-    A synthetic development document with every kind of candidate
-    plus plain sentences. Values vary with the document number.
-    """
-
-    lines = []
-
-    for i, subject in enumerate(SUBJECTS):
-        n = doc_number * 10 + i + 1
-        lines += [
-            f"{subject} used {n} KiB per shard.",
-            f"{subject} handled {n * 128:,} tokens.",
-            f"{subject} scored {i + 2}/10 on the suite.",
-            f"{subject} was tuned to {i + 1}k to {i + 4}k.",
-            f"{subject} needed {n} GB.",
-            f"{subject} took {n} ms.",
-            f"{subject} was usable." if i % 2 else f"{subject} failed.",
-            f"{subject} was rewritten for clarity.",
-            f"{subject} is documented in the guide.",
-        ]
-
-    return "\n".join(f"- {line}" for line in lines) + "\n"
-
-
-@pytest.fixture
-def docs_folder(tmp_path):
-
-    folder = tmp_path / "docs"
-    folder.mkdir()
-    entries = []
-
-    for number in range(6):
-        data = _document_text(number).encode("utf-8")
-        (folder / f"doc{number}.txt").write_bytes(data)
-        entries.append({
-            "doc_id": f"doc{number}",
-            "file": f"doc{number}.txt",
-            "url": f"https://example.org/doc{number}",
-            "organization": f"org-{number % 3}",
-            "published": "2025-06-01",
-            "accessed": "2026-10-01",
-            "license": "MIT",
-            "sha256": hashlib.sha256(data).hexdigest(),
-        })
-
-    (folder / "documents.json").write_text(json.dumps(entries), encoding="utf-8")
-
-    return folder
+# docs_folder (synthetic development documents) is a fixture in conftest.py.
 
 
 def _config(seed=7, n_in=20, n_out=10, cap=15):

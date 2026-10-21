@@ -32,6 +32,7 @@ from .detector import (
     sentence_candidate,
 )
 from .documents import load_documents
+from .paraphrase import check_paraphrase
 from .operators import (
     conflicting_copy,
     find_subject,
@@ -112,6 +113,9 @@ class GenerationConfig:
     # allow, within the per-document cap (§4.2).
     max_per_document: int = MAX_PER_DOCUMENT
     pool_size: int = POOL_SIZE
+    # Paraphrased stratum (§4.2): in-scope claims rewritten by a
+    # paraphraser; 0 skips the stratum.
+    n_paraphrase: int = 0
 
     def quotas(self, group):
 
@@ -129,6 +133,7 @@ class GenerationConfig:
             "out_of_scope_quotas": dict(sorted(self.out_of_scope_quotas.items())),
             "max_per_document": self.max_per_document,
             "pool_size": self.pool_size,
+            "n_paraphrase": self.n_paraphrase,
         }
 
 
@@ -307,20 +312,24 @@ def _construct(view, source, stratum, group, config, rng):
 # GENERATION
 # ============================================================
 
-def generate(documents, config):
+def generate(documents, config, paraphraser=None):
 
     """
-    Returns (items, report). Groups are filled in priority order
-    (in scope, out of scope, polarity) under the per-document cap.
+    Returns (items, report). Filled in priority order under the
+    per-document cap: in scope, out of scope, paraphrased (if
+    config.n_paraphrase > 0, which requires a paraphraser), polarity.
     """
+
+    if config.n_paraphrase and paraphraser is None:
+        raise ValueError("n_paraphrase > 0 needs a paraphraser")
 
     views = [_DocumentView.build(document) for document in documents]
     per_document = Counter()
     exclusions = Counter()
-    produced = {group: Counter() for group in GROUPS}
+    produced = {group: Counter() for group in GROUPS + ("paraphrased",)}
     items = []
 
-    for group in GROUPS:
+    def fill(group):
 
         quotas = config.quotas(group)
         remaining = dict(quotas) if quotas is not None else None
@@ -359,6 +368,7 @@ def generate(documents, config):
                     exclusions[reason] += 1
                     continue
 
+                item["_key"] = f"{view.doc_id}:{index}"
                 items.append(item)
                 per_document[view.doc_id] += 1
                 produced[group][stratum] += 1
@@ -366,10 +376,62 @@ def generate(documents, config):
                     remaining[stratum] -= 1
                 break
 
+    def paraphrase():
+
+        # In-scope claims in generation order, then shuffled with the
+        # seed; each one is paraphrased at most once.
+        sources = [item for item in items if item["gruppo"] == "in_scope"]
+        random.Random(derive_seed(config.seed, "paraphrase")).shuffle(sources)
+        made = 0
+
+        for source in sources:
+
+            if made >= config.n_paraphrase:
+                break
+
+            if per_document[source["doc_id"]] >= config.max_per_document:
+                exclusions["document_cap"] += 1
+                continue
+
+            text = paraphraser.paraphrase(source["claim"])
+            reason = check_paraphrase(source["claim"], text)
+
+            if reason is not None:
+                exclusions[f"paraphrase_{reason}"] += 1
+                continue
+
+            items.append({
+                **source,
+                "gruppo": "paraphrased",
+                "claim": text,
+                "operatore": source["operatore"] + "+paraphrase",
+                "_key": source["_key"] + ":paraphrase",
+                "_source_key": source["_key"],
+            })
+            per_document[source["doc_id"]] += 1
+            produced["paraphrased"][source["strato"]] += 1
+            made += 1
+
+    fill("in_scope")
+    fill("out_of_scope")
+
+    if config.n_paraphrase:
+        paraphrase()
+
+    fill("polarity")
+
     random.Random(derive_seed(config.seed, "order")).shuffle(items)
+
+    ids = {}
 
     for number, item in enumerate(items, start=1):
         item["id"] = f"{number:04d}"
+        ids[item["_key"]] = item["id"]
+
+    for item in items:
+        source_key = item.pop("_source_key", None)
+        item["parafrasi_di"] = ids[source_key] if source_key else None
+        del item["_key"]
 
     shortfall = {
         group: {
@@ -380,10 +442,13 @@ def generate(documents, config):
         for group in ("in_scope", "out_of_scope")
     }
 
+    if config.n_paraphrase:
+        shortfall["paraphrased"] = max(0, config.n_paraphrase - sum(produced["paraphrased"].values()))
+
     report = {
         "produced": {
-            group: dict(sorted(produced[group].items()))
-            for group in GROUPS
+            group: dict(sorted(counts.items()))
+            for group, counts in produced.items()
         },
         "produced_by_kind": dict(sorted(Counter(
             f"{item['gruppo']}/{item['tipo_ancora']}" for item in items
@@ -468,13 +533,14 @@ def write_outputs(items, report, documents, config, out_dir, models=None):
     return manifest
 
 
-def build(docs_folder, config, out_dir):
+def build(docs_folder, config, out_dir, paraphraser=None):
 
     """
     Load and verify documents, generate, write. Returns the manifest.
     """
 
     documents = load_documents(docs_folder)
-    items, report = generate(documents, config)
+    items, report = generate(documents, config, paraphraser)
+    models = {"paraphraser": paraphraser.describe()} if config.n_paraphrase else None
 
-    return write_outputs(items, report, documents, config, out_dir)
+    return write_outputs(items, report, documents, config, out_dir, models)
