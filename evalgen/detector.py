@@ -82,12 +82,25 @@ def _number(text):
     return int(value) if value.is_integer() else value
 
 
+# Magnitude suffixes of token counts ("8K", "50B", "3.9T"). By
+# convention K = 1,000 (so "8K tokens" is 8,000, not 8,192).
+MAGNITUDES = {
+    "k": 1_000,
+    "m": 1_000_000,
+    "b": 1_000_000_000,
+    "t": 1_000_000_000_000,
+}
+
+MAGNITUDE_SUFFIX = "([" + "".join(f"{s}{s.upper()}" for s in MAGNITUDES) + "])"
+
+
 def _scaled(number, suffix):
 
     if not suffix:
         return number
 
-    value = number * {"k": 1_000, "m": 1_000_000}[suffix.lower()]
+    # Round away float noise (3.9 x 10^12 must be 3,900,000,000,000).
+    value = round(number * MAGNITUDES[suffix.lower()], 6)
 
     return int(value) if float(value).is_integer() else value
 
@@ -146,7 +159,7 @@ PATTERNS = [
     (
         "rate",
         re.compile(
-            rf"{_START}{_NUM}\s*([kKmM])?\s*tokens?\s*(?:/\s*s(?:ec)?\b|per\s+second\b)",
+            rf"{_START}{_NUM}\s*{MAGNITUDE_SUFFIX}?\s*tokens?\s*(?:/\s*s(?:ec)?\b|per\s+second\b)",
             re.IGNORECASE,
         ),
         lambda match: _scaled(_number(match.group(1)), match.group(2)),
@@ -154,7 +167,7 @@ PATTERNS = [
     (
         "tokens",
         re.compile(
-            rf"{_START}{_NUM}\s*([kKmM])?(?:\s*|-)(?:context\s+)?tokens?\b",
+            rf"{_START}{_NUM}\s*{MAGNITUDE_SUFFIX}?(?:\s*|-)(?:context\s+)?tokens?\b",
             re.IGNORECASE,
         ),
         lambda match: _scaled(_number(match.group(1)), match.group(2)),

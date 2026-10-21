@@ -58,6 +58,22 @@ def test_value_operator_changes_value_and_keeps_kind(sentence, seed):
 
 
 @pytest.mark.parametrize(
+    "sentence, pattern",
+    [
+        ("Pretraining used 50B tokens.", r"\d+B tokens"),
+        ("The mix has 3.9T tokens.", r"\d+\.\dT tokens"),
+    ],
+)
+def test_value_operator_scales_billion_and_trillion_suffixes(sentence, pattern):
+
+    quantity = _quantity(sentence)
+    perturbation = perturb_value(sentence, quantity, random.Random(0))
+
+    assert perturbation.new_value != quantity.value
+    assert re.fullmatch(pattern, detect(perturbation.text)[0].surface)
+
+
+@pytest.mark.parametrize(
     "sentence, expected_surface_pattern",
     [
         ("Context grew to 8,192 tokens.", r"\d{1,2},\d{3} tokens"),

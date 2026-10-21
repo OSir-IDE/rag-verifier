@@ -42,6 +42,20 @@ def test_in_scope_kinds(text, expected):
     assert all(q.in_scope for q in detect(text))
 
 
+@pytest.mark.parametrize(
+    "text, expected",
+    [
+        ("Pretraining used 50B tokens.", [("tokens", 50_000_000_000)]),
+        ("The mix has 3.9T tokens.", [("tokens", 3_900_000_000_000)]),
+        ("**Training data:** 5T tokens<br>", [("tokens", 5_000_000_000_000)]),
+        ("Stage two added 100b tokens.", [("tokens", 100_000_000_000)]),
+    ],
+)
+def test_billion_and_trillion_token_suffixes(text, expected):
+
+    assert _kinds(text) == expected
+
+
 def test_surface_and_span_point_into_the_text():
 
     text = "Context grew to 8,192 tokens today."

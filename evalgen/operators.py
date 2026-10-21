@@ -16,6 +16,8 @@ import re
 from dataclasses import dataclass
 
 from .detector import (
+    MAGNITUDE_SUFFIX,
+    MAGNITUDES,
     NUMBER_WORDS,
     POLARITY_KIND,
     sentence_candidate,
@@ -183,7 +185,7 @@ def _clean(value):
     return int(value) if float(value).is_integer() else value
 
 
-_SUFFIX = re.compile(r"^(\d[\d,]*(?:\.\d+)?)\s*([kKmM])?(?![a-zA-Z])")
+_SUFFIX = re.compile(r"^(\d[\d,]*(?:\.\d+)?)\s*" + MAGNITUDE_SUFFIX + r"?(?![a-zA-Z])")
 
 
 def _scale(sentence, quantity, rng):
@@ -191,7 +193,7 @@ def _scale(sentence, quantity, rng):
     token_match = _SUFFIX.match(quantity.surface)
     token = token_match.group(1)
     suffix = token_match.group(2) if quantity.kind in ("tokens", "rate") else None
-    unit = {"k": 1_000, "m": 1_000_000}.get((suffix or "").lower(), 1)
+    unit = MAGNITUDES.get((suffix or "").lower(), 1)
 
     shown = float(token.replace(",", ""))
 
