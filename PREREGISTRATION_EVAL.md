@@ -406,3 +406,34 @@ Fissa il prompt e la regola di estrazione del braccio A2 (Qwen diretto), che il 
   **`unparseable`** e conta come **errore**.
 - **Invariato**: una sola generazione per claim, senza tentativi ripetuti; il numero di output `unparseable` si
   riporta.
+
+### Emendamento 5 — 2026-10-21 — marcatori di quantizzazione nella selezione dei documenti
+
+**Cosa cambia.** Nella regola di selezione dell'emendamento 2, l'esclusione delle "versioni quantizzate" usa un elenco
+più ampio di marcatori nel nome del repository. Ai marcatori già usati (gguf, awq, gptq, bitsandbytes, bnb, exl2, mlx,
+4bit, 8bit, 4-bit, 8-bit) si aggiungono: fp8, fp4, nvfp4, int4, int8, w4a16, w8a8, onnx, quantized. Commit della
+correzione di tools/fetch_model_cards.py: 16f3549.
+
+**Perché.** Prima di scaricare qualsiasi testo ho controllato candidates.json (prima esecuzione di select, 2026-10-21,
+08:41 UTC). Tra i modelli idonei comparivano due versioni convertite non riconosciute come quantizzate:
+zai-org/GLM-5.2-FP8 e internlm/Intern-S2-Mobius-FP8. Lo strumento si ferma dopo 12 idonei per autore, quindi molte
+altre varianti convertite (per esempio i repository ONNX di microsoft) non erano state valutate e sarebbero potute
+entrare come riserve. Una versione convertita di un modello ha una model card quasi identica all'originale e
+produrrebbe documenti non indipendenti, cosa che la regola voleva evitare.
+
+**Cosa non cambia.** Elenco dei 10 autori, massimo 6 modelli per autore, 6 riserve, licenze apache-2.0 e mit,
+creazione dal 2025-01-01, esclusione dei modelli di dev_docs e della famiglia Qwen, ordinamento per download con parità
+alfabetica, restrizione alle model card. Nessun'altra parte della preregistrazione viene modificata.
+
+**Stato al momento dell'emendamento.** Nessun testo di model card dell'holdout è stato scaricato e nessun claim è stato
+generato o visto. Il file prodotto dalla prima esecuzione resta agli atti come candidates_v1_scartato.json e non viene
+usato.
+
+**Procedura.** Con i marcatori estesi si rilancia select dall'inizio, producendo un nuovo candidates.json che applica
+la regola corretta nella sua interezza. I conteggi di download vengono letti di nuovo al momento del rilancio, qualche
+ora dopo la prima lettura: la differenza è accettata e il file nuovo è l'unico valido. Come previsto dall'emendamento
+2, i conteggi non vengono più riletti dopo questa esecuzione.
+
+**Conseguenze attese.** Gli autori con modelli convertiti tra i candidati (zai-org, internlm) possono perdere uno o due
+modelli rispetto alla prima esecuzione; il numero reale di documenti è registrato nel manifest e il generatore lavora
+con quello (emendamento 3).
