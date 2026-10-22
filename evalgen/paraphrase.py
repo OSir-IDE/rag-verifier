@@ -2,8 +2,9 @@
 Paraphrased stratum (PREREGISTRATION_EVAL.md §4.2, §8).
 
 A paraphraser rewrites an in-scope claim; check_paraphrase keeps the
-rewrite only if the detector reads back the same quantity (same kind,
-same value) and the text actually changed. The paraphraser must be a
+rewrite only if the text changed and the detector reads back the same
+sequence of quantities (kind and normalized value, in order of
+appearance). The paraphraser must be a
 different model from Qwen: the default backend is
 Mistral-7B-Instruct-v0.3, with a revision that has no default and
 must be fixed at the freeze.
@@ -12,7 +13,7 @@ torch / transformers are imported only when MistralParaphraser loads
 the model, so importing this module stays lightweight.
 """
 
-from .detector import sentence_candidate
+from .detector import detect, sentence_candidate
 
 
 MISTRAL_MODEL = "mistralai/Mistral-7B-Instruct-v0.3"
@@ -35,6 +36,13 @@ def check_paraphrase(original, paraphrased):
     """
     Returns None if the paraphrase is acceptable, otherwise the
     exclusion reason.
+
+    The whole sequence of detected quantities (kind, normalized value,
+    in order of appearance) must be identical: reordering two counts
+    can change which one the pipeline takes as the anchor. When the
+    sequence differs, the more specific anchor_missing / anchor_changed
+    are reported if the claim's anchor itself is affected, otherwise
+    quantity_sequence_changed.
     """
 
     if not paraphrased or not paraphrased.strip():
@@ -43,16 +51,22 @@ def check_paraphrase(original, paraphrased):
     if paraphrased.strip() == original.strip():
         return "unchanged"
 
+    def sequence(text):
+        return [(quantity.kind, quantity.value) for quantity in detect(text)]
+
+    if sequence(paraphrased) == sequence(original):
+        return None
+
     before = sentence_candidate(original).quantity
     after = sentence_candidate(paraphrased).quantity
 
-    if after is None:
+    if before is not None and after is None:
         return "anchor_missing"
 
-    if (after.kind, after.value) != (before.kind, before.value):
+    if before is not None and (after.kind, after.value) != (before.kind, before.value):
         return "anchor_changed"
 
-    return None
+    return "quantity_sequence_changed"
 
 
 # ============================================================

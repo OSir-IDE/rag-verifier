@@ -68,6 +68,57 @@ def test_check_paraphrase(paraphrased, expected):
     assert check_paraphrase("The cache used 72 KiB per shard.", paraphrased) == expected
 
 
+@pytest.mark.parametrize(
+    "original, paraphrased",
+    [
+        # Two token counts change order.
+        (
+            "The 64K tokens window was extended to 128K tokens.",
+            "The 128K tokens window was extended from 64K tokens.",
+        ),
+        # Same anchor, another quantity moves.
+        (
+            "It reached 900 tokens/s with a context of 128K tokens.",
+            "With a context of 128K tokens, it reached 900 tokens/s.",
+        ),
+        # The paraphrase adds a quantity.
+        (
+            "The context grew to 128K tokens.",
+            "The context grew to 128K tokens in 2025-03-04.",
+        ),
+    ],
+)
+def test_changed_quantity_sequence_is_rejected(original, paraphrased):
+
+    assert check_paraphrase(original, paraphrased) == "quantity_sequence_changed"
+
+
+def test_same_quantity_sequence_is_accepted():
+
+    assert check_paraphrase(
+        "It reached 900 tokens/s with a context of 128K tokens.",
+        "It hit 900 tokens/s using a context of 128K tokens.",
+    ) is None
+
+
+class AddsAQuantity(PrefixParaphraser):
+
+    """Keeps the anchor but appends an extra quantity."""
+
+    def paraphrase(self, sentence):
+
+        return super().paraphrase(sentence).rstrip(".") + ", at 900 tokens/s."
+
+
+def test_sequence_rejections_are_counted_apart(docs_folder, tmp_path):
+
+    manifest = build(docs_folder, _config(n_paraphrase=3), tmp_path / "out", AddsAQuantity())
+
+    assert manifest["exclusions"]["paraphrase_quantity_sequence_changed"] > 0
+    assert "paraphrase_anchor_changed" not in manifest["exclusions"]
+    assert sum(manifest["produced"]["paraphrased"].values()) == 0
+
+
 # ============================================================
 # MISTRAL BACKEND (no model is loaded)
 # ============================================================
