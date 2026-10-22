@@ -532,6 +532,54 @@ comunque.
 
 **Quando.** Su dati di development, prima del congelamento e di qualsiasi generazione dell'holdout. Nient'altro cambia.
 
+### Emendamento 10 — 2026-10-22 — Registro del congelamento
+
+Tutto ciò che segue è congelato **prima** di generare l'holdout. Nessun claim dell'holdout esiste al momento di questo
+emendamento.
+
+**Sistema valutato.** Tag `v0.2.1`, commit 5eb1fe7 (`rag_verifier` 0.2.1, emendamento 8). Revision dei modelli in
+`rag_verifier/config.py`:
+- ranker `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1`, revision `1427fd652930e4ba29e8149678df786c240d8825`;
+- Qwen `Qwen/Qwen2.5-7B-Instruct`, revision `a09a35458c702b33eeacc393d103063234e8bc28`.
+
+**Generatore e script di esecuzione e analisi.** Il commit che contiene questo emendamento, marcato dal tag locale
+`eval-freeze-1`; il suo hash è registrato nel messaggio del tag. Un commit non può contenere il proprio hash, per questo
+qui si indica il tag. Il codice di `rag_verifier/` in quel commit è identico a v0.2.1.
+
+**Braccio A2 (Qwen diretto).**
+- Prompt: commit a4ba5b2, SHA-256 `bb015864defacd7e8657cca3c27880cf5d2da4daf4526dc43c80a5e3bf7484e5` (emendamento 7).
+- Regola di estrazione: prima occorrenza di `LABEL:` seguita da un'etichetta valida, altrimenti `unparseable`
+  (emendamento 4).
+- `max_new_tokens` = 32, decodifica greedy, una sola generazione per claim.
+
+**Parafrasi.** `mistralai/Mistral-7B-Instruct-v0.3`, revision `c170c708c41dac9275d15a8fff4eca08d52bab71`; prompt di
+parafrasi `PARAPHRASE_PROMPT` di `evalgen/paraphrase.py`, SHA-256
+`489204217d06ae7e5f66d10ea5c08af35c04bd5579cd229cc24bbbd1591daa10` (calcolato dal file). Controlli: emendamento 9.
+
+**Seed.** `20261021`.
+
+**Documenti.** Il registro dei file dell'holdout (commit 267db74): 54 model card, SHA-256 di `candidates.json` e
+`documents.json`.
+
+**Comando di generazione dell'holdout** (dalla radice del repository, con il venv del progetto):
+
+    .venv\Scripts\python.exe tools\generate_eval.py data\holdout --seed 20261021 --n-in-scope 150 --n-out-of-scope 50 --max-per-document 15 --n-paraphrase 50 --paraphraser-revision c170c708c41dac9275d15a8fff4eca08d52bab71 --out data\holdout\gen
+
+Il codice di uscita 1 con `SHORTFALL` è atteso: le quote per n = 150 sono un tetto (emendamento 3).
+
+**Comandi di esecuzione delle quattro braccia:**
+
+    .venv\Scripts\python.exe tools\run_eval.py data\holdout\gen\items.jsonl --out data\holdout --arms A3 A4
+    .venv\Scripts\python.exe tools\run_eval.py data\holdout\gen\items.jsonl --out data\holdout --arms A1 A2 --gpu-ok
+
+Le braccia si eseguono tutte dallo stesso commit congelato: `run_eval.py` registra il commit nell'identità del run e si
+rifiuta di continuare se cambia. Il controllo a campione (§7.3) e il controllo manuale delle parafrasi (emendamento 9)
+si fanno dopo la generazione e prima di questi comandi.
+
+**Comando di analisi:**
+
+    .venv\Scripts\python.exe tools\analyze_eval.py data\holdout\gen\items.jsonl --results data\holdout --documents data\holdout\documents.json --out data\holdout\analysis
+
 ## Registro dei file dell'holdout — 2026-10-21
 
 - **Documenti scaricati: 54**, nessuna esclusione al download.
