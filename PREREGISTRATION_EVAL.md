@@ -512,6 +512,26 @@ con v0.2.0.
 
 **Quando.** Su dati di development, prima del tag di congelamento e di qualsiasi generazione dell'holdout.
 
+### Emendamento 9 — 2026-10-22 — strato parafrasato: controllo automatico e controllo manuale
+
+**Motivo.** Nella prova delle parafrasi sul pilota (`dev_runs/pilot_para`, development) 7 coppie su 9 erano corrette.
+In una Mistral ha invertito l'ordine di due conteggi di token (64k e 128k), cambiando l'ancora che il parser della
+pipeline sceglierebbe; un'altra, una frase con molti numeri, è stata riscritta in modo confuso. Il controllo automatico
+guardava solo l'ancora del claim e non le altre quantità.
+
+**Controllo automatico** (commit della correzione: 046186a). Una parafrasi si accetta solo se la **sequenza delle
+quantità** rilevate dal rilevatore del generatore (tipo e valore normalizzato, nell'ordine di apparizione) è identica a
+quella dell'originale. Altrimenti si scarta con il motivo `paraphrase_quantity_sequence_changed`, contato a parte nel
+manifest; restano i motivi più specifici `paraphrase_anchor_missing` e `paraphrase_anchor_changed` quando cambia
+l'ancora stessa. Il prompt di Mistral non cambia.
+
+**Controllo manuale** (precisa §4.2 e §7.3). Il controllo di Orfeo su 20 parafrasi si fa **prima di qualsiasi
+esecuzione** delle braccia. Se più del 10% (cioè più di 2 su 20) ha il senso cambiato, lo strato parafrasato si scarta
+e resta solo come osservazione qualitativa, senza accuratezze. Il numero di parafrasi con il senso cambiato si riporta
+comunque.
+
+**Quando.** Su dati di development, prima del congelamento e di qualsiasi generazione dell'holdout. Nient'altro cambia.
+
 ## Registro dei file dell'holdout — 2026-10-21
 
 - **Documenti scaricati: 54**, nessuna esclusione al download.
