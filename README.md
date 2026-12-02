@@ -1,15 +1,42 @@
 # rag_verifier
 
-Checks a claim against retrieved evidence sentences and labels the relation as
-`entailment`, `contradiction`, `neutral` or `conflict`.
+Checks whether a claim is supported or contradicted by retrieved evidence, and
+labels the relation as `entailment`, `contradiction`, `neutral` or `conflict`.
+
+LLMs are good at telling whether two sentences talk about the same thing, and
+unreliable at comparing the exact values inside them (`72 KiB` vs `56 KiB`,
+`7/10` vs `8/10`). rag_verifier splits the job accordingly: **the LLM only
+decides whether the evidence is about the same subject and attribute; the values
+are compared by deterministic code.** A wrong number therefore cannot be
+"talked into" a match.
+
+```mermaid
+flowchart LR
+    C[Claim + evidence] --> R[Rank evidence<br/>CrossEncoder, top-k]
+    R --> A[Extract anchor<br/>score, range, size,<br/>tokens, polarity]
+    A --> Q[Same subject?<br/>Qwen2.5-7B,<br/>value masked]
+    Q --> S[Compare values<br/>deterministic code]
+    S --> G[Aggregate top-k<br/>entailment / contradiction /<br/>neutral / conflict]
+```
 
 Independent project, started from the topics of the LUISS course "AI Frontiers:
 Large Language Models" and developed on my own. Version 0.2.1.
 
-> **About results.** The experimental results of this project concern v0.1
-> (commit `e046cd1`) and are not reproduced with this code. This README reports
-> no accuracy figures. Since v0.1 the symbolic comparison has changed (bug fixes
-> listed in `AUDIT.md` §6.4).
+**Highlights:** pure-Python core with no dependencies, pluggable relation
+backend, model revisions pinned for reproducibility, 430 tests that run without
+a GPU, a written code audit (`AUDIT.md`), and a preregistered evaluation
+(`PREREGISTRATION_EVAL.md`).
+
+## Status
+
+- **Evaluation in progress.** A new held-out set built from public documents,
+  with an ablation of ranker, LLM and symbolic comparison, is preregistered in
+  `PREREGISTRATION_EVAL.md` and frozen (tag `eval-freeze-1`) before any of its
+  data exists. Results will be added here once it has run.
+- **No accuracy figures yet.** Earlier experimental results concern v0.1
+  (commit `e046cd1`) and are not reproduced with this code: since v0.1 the
+  symbolic comparison has changed (bug fixes listed in `AUDIT.md` §6.4).
+- `AUDIT.md`, `PREREGISTRATION_EVAL.md` and the commit messages are in Italian.
 
 ## How it works
 
@@ -180,3 +207,9 @@ contradicting evidence, a behaviour already present in v0.1.
 | `rag_verifier/diagnostics.py` | flat traces of per-evidence decisions |
 | `tools/replay_symbolic.py` | replays recorded relation decisions through the v0.1, current and removed `symbolic_hardened` comparisons (old ones read from git) |
 | `AUDIT.md` | code audit of v0.1 (in Italian) |
+| `evalgen/`, `tools/generate_eval.py`, `tools/run_eval.py`, `tools/analyze_eval.py` | evaluation: builds the held-out set from public documents, runs the arms, analyses the results |
+| `PREREGISTRATION_EVAL.md` | preregistered evaluation plan with dated amendments (in Italian) |
+
+## License
+
+MIT, see [LICENSE](LICENSE).
