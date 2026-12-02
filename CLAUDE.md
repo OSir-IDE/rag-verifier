@@ -1,7 +1,7 @@
 # rag_verifier — istruzioni per Claude Code
 
 Pacchetto Python di Orfeo che verifica affermazioni (claim) contro evidenze recuperate (RAG) e assegna una relazione:
-entailment / contradiction / neutral / conflict. Nato per il corso LUISS "AI Frontiers: Large Language Models".
+entailment / contradiction / neutral / conflict. Progetto personale di Orfeo, nato dagli argomenti del corso LUISS "AI Frontiers: Large Language Models".
 Lingua: italiano con Orfeo (risposte, commenti, commit); README e docstring in inglese.
 
 ## Architettura (da verificare, non da dare per scontata)

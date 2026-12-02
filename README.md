@@ -3,7 +3,8 @@
 Checks a claim against retrieved evidence sentences and labels the relation as
 `entailment`, `contradiction`, `neutral` or `conflict`.
 
-Built for the LUISS course "AI Frontiers: Large Language Models". Version 0.2.1.
+Independent project, started from the topics of the LUISS course "AI Frontiers:
+Large Language Models" and developed on my own. Version 0.2.1.
 
 > **About results.** The experimental results of this project concern v0.1
 > (commit `e046cd1`) and are not reproduced with this code. This README reports
