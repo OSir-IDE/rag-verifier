@@ -73,6 +73,13 @@ I test GPU (`-m gpu`) solo su richiesta di Orfeo, dopo aver controllato che il C
   3. controllo a campione;
   4. esecuzione;
   5. analisi.
+- **Esecuzione dal tag congelato.** Le braccia si lanciano da `git checkout eval-freeze-1`, non da `main`: dopo il
+  congelamento `main` ha commit solo di documentazione (18550f5, 6c9bdc4) e `run_eval.py` registra HEAD nell'identità
+  del run.
+- **Bug `score-contradiction` rimandato (decisione di Orfeo, 2026-12-02).** Il filtro di relazione di Qwen scarta
+  l'evidenza che contraddice (falso `neutral`, test `xfail`). Non si corregge prima della valutazione: v0.2.1 si valuta
+  così com'è; la correzione (prompt congelati in `qwen_relation.py` o regola del filtro) diventa v0.3, con un nuovo
+  holdout.
 
 ## Regole sui risultati (non negoziabili)
 
