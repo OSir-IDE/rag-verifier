@@ -54,7 +54,8 @@ What these cases show:
   entailments both get 12/12.
 - **Wrong subject is the main weakness.** When the evidence states the value for
   a different subject, the pipeline answers correctly in 1 case out of 9 (Qwen
-  alone: 0/9). These are 8 of its 9 in-scope errors.
+  alone: 0/9). These are 8 of its 9 in-scope errors, and all 8 are false
+  `entailment` verdicts.
 - **Out of scope** the pipeline does little better than always answering
   `neutral`; Qwen alone does better.
 

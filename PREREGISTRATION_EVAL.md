@@ -906,6 +906,55 @@ per confronti multipli):
 | stepfun-ai | 8 | 8 | 8 | 6 | 6 | 9 | 2 | 9 |
 | zai-org | 1 | 1 | 0 | 1 | 1 | 1 | 0 | 1 |
 
+**Matrici di confusione.** Ogni cella conta le risposte nell'ordine
+`entailment` / `contradiction` / `neutral` / `conflict`.
+
+Nell'ambito:
+
+| Etichetta corretta | A1 | A2 | A3 | A4 |
+|---|---|---|---|---|
+| entailment | 12 / 0 / 0 / 0 | 12 / 0 / 0 / 0 | 7 / 0 / 0 / 5 | 5 / 0 / 0 / 7 |
+| contradiction | 0 / 11 / 1 / 0 | 1 / 11 / 0 / 0 | 0 / 11 / 1 / 0 | 0 / 11 / 1 / 0 |
+| neutral | 8 / 0 / 10 / 0 | 9 / 0 / 9 / 0 | 8 / 0 / 9 / 1 | 8 / 0 / 9 / 1 |
+| conflict | 0 / 0 / 0 / 10 | 2 / 4 / 0 / 4 | 0 / 0 / 0 / 10 | 0 / 0 / 0 / 10 |
+
+Fuori ambito:
+
+| Etichetta corretta | A1, A3, A4 | A2 |
+|---|---|---|
+| entailment | 0 / 0 / 12 / 0 | 12 / 0 / 0 / 0 |
+| contradiction | 0 / 1 / 11 / 0 | 0 / 11 / 0 / 1 |
+| neutral | 0 / 0 / 16 / 0 | 7 / 1 / 8 / 0 |
+| conflict | 0 / 0 / 9 / 1 | 0 / 6 / 0 / 4 |
+
+Polarità: A2 4 su 4; l'unico errore di A1, A3 e A4 è un `neutral` classificato `entailment`.
+
+**Bootstrap a cluster per documento** (intervalli percentili al 95%, 10 000 ricampionamenti, seed 0, 31 documenti in
+ciascuno dei due gruppi). Tiene conto della dipendenza tra claim dello stesso documento, non tra documenti dello stesso
+autore. Per la polarità (4 documenti) non è informativo. Solo descrittivo:
+
+| | Nell'ambito | Fuori ambito |
+|---|---|---|
+| A1, accuratezza % | da 68,1 a 92,6 | da 23,8 a 50,0 |
+| A2, accuratezza % | da 52,4 a 82,4 | da 56,9 a 82,4 |
+| A3, accuratezza % | da 57,1 a 82,7 | da 23,8 a 50,0 |
+| A4, accuratezza % | da 54,3 a 79,2 | da 23,8 a 50,0 |
+| A1 − A2, punti | da 4,5 a 24,4 | da −54,0 a −10,8 |
+| A1 − A3, punti | da 2,4 a 19,7 | da 0,0 a 0,0 |
+| A1 − A4, punti | da 4,7 a 24,2 | da 0,0 a 0,0 |
+| A2 − A3, punti | da −20,0 a 12,8 | da 10,8 a 53,8 |
+| A2 − A4, punti | da −14,3 a 14,5 | da 10,8 a 53,8 |
+| A3 − A4, punti | da 0,0 a 12,2 | da 0,0 a 0,0 |
+
+**Che cosa aggiungono.**
+- Tutti gli 8 errori di A1 sui `neutral` nell'ambito sono false conferme (`entailment`); lo stesso vale per i 9 di A2.
+- Senza il filtro di Qwen, tutti gli `entailment` sbagliati (5 in A3, 7 in A4) diventano `conflict`: nell'ambito il
+  filtro evita falsi conflitti.
+- Dei 6 `conflict` che A2 non riconosce, 4 diventano `contradiction` e 2 `entailment`.
+- L'unica `contradiction` nell'ambito persa da A1 è `neutral`, e il conteggio è lo stesso in A3 e A4.
+- Fuori ambito tutti i 32 errori di A1 sono `neutral`: la pipeline non dà nessuna conferma o smentita sbagliata, ma
+  risponde in modo decisivo solo 2 volte su 50.
+
 **Lettura, limitata a questo campione.**
 - Nell'ambito A1 ha più risposte corrette di A2. Lo scarto viene quasi tutto dallo strato `conflict` (10 contro 4 su 10);
   su `contradiction` ed `entailment` le due braccia hanno lo stesso numero di corretti.
@@ -926,9 +975,6 @@ per confronti multipli):
 - Claim dello stesso documento e dello stesso autore non sono indipendenti: gli intervalli di Wilson non ne tengono conto.
 - L'evidenza contraria dello strato `conflict` è sintetica, e la costruzione per singolo valore può favorire la pipeline
   (§9).
-
-**Ancora da trascrivere:** matrici di confusione (previste dall'emendamento 3) e bootstrap a cluster, che sono in
-`data/holdout2/analysis/analysis.json` ma non nel riepilogo ricevuto.
 
 Da qui in poi questo insieme è visto: ogni analisi ulteriore è post-holdout (§2) e ogni modifica al sistema richiede un
 nuovo holdout.
