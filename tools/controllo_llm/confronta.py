@@ -1,7 +1,7 @@
 """Confronta le risposte con le etichette di costruzione. Stampa solo aggregati.
 Uso: confronta.py items.jsonl cartella_per_codex chiave.json disaccordi.csv
 Il CSV si crea la prima volta; Orfeo scrive in 'errore' si/no, poi si rilancia per i totali confermati."""
-import csv, hashlib, json, sys
+import csv, hashlib, io, json, sys
 from collections import Counter
 from pathlib import Path
 
@@ -41,10 +41,21 @@ for r, i in zip(B, K["paraphrases"]):
 ids = {(d[0], d[1]) for d in D}
 verdict = {}
 if dis.exists():
-    with open(dis, encoding="utf-8-sig", newline="") as f:
-        verdict = {(r["tipo"], r["id"]): r["errore"].strip().lower() for r in csv.DictReader(f, delimiter=";")}
-    if set(verdict) != ids:
+    # Excel può salvare in cp1252, usare la virgola come separatore e togliere gli zeri iniziali agli id
+    data = dis.read_bytes()
+    try:
+        text = data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        text = data.decode("cp1252", errors="replace")
+    norm = lambda tipo, i: (tipo, i.strip().lstrip("0"))
+    orig = {norm(*k): k for k in ids}
+    sep = ";" if ";" in text.split("\n", 1)[0] else ","
+    rows = list(csv.DictReader(io.StringIO(text, newline=""), delimiter=sep))
+    if len(orig) != len(ids) or len(rows) != len(ids) or {norm(r["tipo"], r["id"]) for r in rows} != set(orig):
         raise SystemExit("Il CSV dei disaccordi non corrisponde alle risposte attuali.")
+    verdict = {orig[norm(r["tipo"], r["id"])]: r["errore"].strip().lower() for r in rows}
+    if strani := sorted({v for v in verdict.values()} - {"", "si", "sì", "no"}):
+        raise SystemExit(f"Colonna 'errore': valori non ammessi {strani}. Usa si, no o lascia vuoto.")
 else:
     with open(dis, "w", encoding="utf-8-sig", newline="") as f:
         w = csv.writer(f, delimiter=";")
