@@ -826,3 +826,109 @@ Esclusioni automatiche: 86 `claim_markup`, 42 `claim_fragment`, 2 `claim_changel
 
 **Decisione.** Entrambe le percentuali sono entro il 10%: le quattro braccia si possono eseguire. Da qui in poi nessuna
 esclusione, nessuna rigenerazione e nessuna modifica (§7.3).
+
+## Risultati — 2026-12-26
+
+Braccia e analisi lanciate da Orfeo con i comandi dell'emendamento 13, dopo il controllo di qualità. Claude ha ricevuto
+solo il riepilogo aggregato. Analisi **descrittiva** (emendamento 3): nessun confronto dimostra che un braccio sia
+migliore di un altro. Nessun output non interpretabile, nessun errore, nessuna risposta mancante.
+
+**Accuratezza a 4 etichette** (intervallo di Wilson al 95%):
+
+| Braccio | Nell'ambito (52) | Fuori ambito (50) | Polarità (4) |
+|---|---|---|---|
+| A1 pipeline | 43, 82,7% (70,3–90,6) | 18, 36,0% (24,1–49,9) | 3 |
+| A2 Qwen diretto | 36, 69,2% (55,7–80,1) | 35, 70,0% (56,2–80,9) | 4 |
+| A3 senza filtro Qwen | 37, 71,2% (57,7–81,7) | 18, 36,0% (24,1–49,9) | 3 |
+| A4 solo simbolico | 35, 67,3% (53,8–78,5) | 18, 36,0% (24,1–49,9) | 3 |
+| Sempre `neutral` (anche classe maggioritaria) | 18, 34,6% (23,2–48,2) | 16, 32,0% (20,8–45,8) | 2 |
+
+A 3 etichette (`conflict` accorpato a `contradiction`) cambia solo A2: 40/52 (76,9%, 63,9–86,3) nell'ambito e 42/50
+(84,0%, 71,5–91,7) fuori ambito. Parafrasi: nessuna (emendamento 12).
+
+**Per strato** (corretti sul totale):
+
+| Strato | Ambito: A1 | A2 | A3 | A4 | Fuori ambito: A1, A3, A4 | A2 |
+|---|---|---|---|---|---|---|
+| conflict | 10/10 | 4/10 | 10/10 | 10/10 | 1/10 | 4/10 |
+| contradiction | 11/12 | 11/12 | 11/12 | 11/12 | 1/12 | 11/12 |
+| entailment | 12/12 | 12/12 | 7/12 | 5/12 | 0/12 | 12/12 |
+| neutral_slot | 9/9 | 9/9 | 9/9 | 9/9 | 8/8 | 8/8 |
+| neutral_subject | 1/9 | 0/9 | 0/9 | 0/9 | 8/8 | 0/8 |
+
+**Verdetti decisivi sbagliati** (ex H4), ricavati dalla tabella sopra: tra i claim `neutral` nell'ambito, A1 8/18, A2,
+A3 e A4 9/18; fuori ambito, A1, A3 e A4 0/16, A2 8/16.
+
+**Casi discordanti** (corretto solo il primo / solo il secondo; p del McNemar esatto, solo descrittivo e senza correzione
+per confronti multipli):
+
+| Coppia | Nell'ambito | Fuori ambito |
+|---|---|---|
+| A1 / A2 | 8 / 1 (p = 0,039) | 9 / 26 (p = 0,006) |
+| A1 / A3 | 6 / 0 (p = 0,031) | 0 / 0 |
+| A1 / A4 | 8 / 0 (p = 0,008) | 0 / 0 |
+| A2 / A3 | 6 / 7 (p = 1,000) | 26 / 9 (p = 0,006) |
+| A2 / A4 | 8 / 7 (p = 1,000) | 26 / 9 (p = 0,006) |
+| A3 / A4 | 2 / 0 (p = 0,500) | 0 / 0 |
+
+**Per tipo di ancora:**
+
+| Tipo | n | A1 | A2 | A3 | A4 |
+|---|---|---|---|---|---|
+| token | 49 | 40 | 34 | 34 | 32 |
+| intervallo k | 2 | 2 | 1 | 2 | 2 |
+| punteggio | 1 | 1 | 1 | 1 | 1 |
+| dimensione (fuori ambito) | 20 | 5 | 17 | 5 | 5 |
+| durata (fuori ambito) | 14 | 6 | 6 | 6 | 6 |
+| data (fuori ambito) | 9 | 4 | 6 | 4 | 4 |
+| percentuale (fuori ambito) | 5 | 1 | 5 | 1 | 1 |
+| velocità (fuori ambito) | 2 | 2 | 1 | 2 | 2 |
+
+**Per autore** (corretti; fuori ambito A3 e A4 sono uguali ad A1):
+
+| Autore | Ambito: n | A1 | A2 | A3 | A4 | Fuori ambito: n | A1 | A2 |
+|---|---|---|---|---|---|---|---|---|
+| ByteDance-Seed | 1 | 1 | 1 | 1 | 1 | 0 | – | – |
+| MiniMaxAI | 4 | 4 | 4 | 4 | 4 | 0 | – | – |
+| OpenGVLab | 12 | 12 | 9 | 10 | 8 | 0 | – | – |
+| XiaomiMiMo | 5 | 3 | 2 | 3 | 3 | 2 | 1 | 1 |
+| allenai | 1 | 0 | 0 | 0 | 0 | 2 | 0 | 2 |
+| baidu | 0 | – | – | – | – | 1 | 0 | 1 |
+| dots-studio | 3 | 2 | 1 | 2 | 2 | 1 | 0 | 1 |
+| google | 0 | – | – | – | – | 6 | 4 | 2 |
+| internlm | 0 | – | – | – | – | 1 | 1 | 1 |
+| llm-jp | 4 | 0 | 0 | 0 | 0 | 4 | 3 | 2 |
+| microsoft | 4 | 4 | 3 | 3 | 3 | 8 | 3 | 5 |
+| mistralai | 3 | 3 | 3 | 3 | 3 | 8 | 1 | 6 |
+| openai | 2 | 1 | 1 | 0 | 0 | 0 | – | – |
+| openbmb | 1 | 1 | 1 | 1 | 1 | 2 | 1 | 2 |
+| ornith-ai | 3 | 3 | 3 | 3 | 3 | 5 | 2 | 2 |
+| stepfun-ai | 8 | 8 | 8 | 6 | 6 | 9 | 2 | 9 |
+| zai-org | 1 | 1 | 0 | 1 | 1 | 1 | 0 | 1 |
+
+**Lettura, limitata a questo campione.**
+- Nell'ambito A1 ha più risposte corrette di A2. Lo scarto viene quasi tutto dallo strato `conflict` (10 contro 4 su 10);
+  su `contradiction` ed `entailment` le due braccia hanno lo stesso numero di corretti.
+- Il filtro di Qwen (A1 contro A3) recupera 5 `entailment` e 1 `neutral_subject`.
+- 8 dei 9 errori di A1 sono in `neutral_subject`: nessun braccio riconosce in modo affidabile che l'evidenza parla di un
+  altro soggetto.
+- Fuori ambito la pipeline è vicina a "sempre `neutral`", come previsto dal §6; il suo 8/8 su `neutral_subject` non
+  mostra che riconosca il soggetto.
+
+**Limiti da riportare sempre con questi numeri.**
+- Deviazioni: holdout costruito nonostante la regola del §4.4 e analisi resa descrittiva (emendamento 3); controllo di
+  qualità affidato a un LLM dopo la generazione (emendamento 11); primo holdout scartato e rigenerato, seconda estensione
+  dei documenti (emendamento 12).
+- Etichette nate dalla costruzione e controllate solo da un LLM: nessuna revisione umana dell'holdout. 1 disaccordo su
+  106 e 6 frasi mal formate su 106 restano nell'insieme.
+- Solo model card in inglese; 49 claim nell'ambito su 52 riguardano token. KiB assenti; intervallo k, punteggi e polarità
+  troppo pochi per dire qualcosa, quindi il bug noto `score-contradiction` non è misurato.
+- Claim dello stesso documento e dello stesso autore non sono indipendenti: gli intervalli di Wilson non ne tengono conto.
+- L'evidenza contraria dello strato `conflict` è sintetica, e la costruzione per singolo valore può favorire la pipeline
+  (§9).
+
+**Ancora da trascrivere:** matrici di confusione (previste dall'emendamento 3) e bootstrap a cluster, che sono in
+`data/holdout2/analysis/analysis.json` ma non nel riepilogo ricevuto.
+
+Da qui in poi questo insieme è visto: ogni analisi ulteriore è post-holdout (§2) e ogni modifica al sistema richiede un
+nuovo holdout.

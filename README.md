@@ -23,20 +23,56 @@ Independent project, started from the topics of the LUISS course "AI Frontiers:
 Large Language Models" and developed on my own. Version 0.2.1.
 
 **Highlights:** pure-Python core with no dependencies, pluggable relation
-backend, model revisions pinned for reproducibility, 430 tests that run without
+backend, model revisions pinned for reproducibility, 465 tests that run without
 a GPU, a written code audit (`AUDIT.md`), and a preregistered evaluation
 (`PREREGISTRATION_EVAL.md`).
 
-## Status
+## Evaluation
 
-- **Evaluation in progress.** A new held-out set built from public documents,
-  with an ablation of ranker, LLM and symbolic comparison, is preregistered in
-  `PREREGISTRATION_EVAL.md` and frozen (tag `eval-freeze-1`) before any of its
-  data exists. Results will be added here once it has run.
-- **No accuracy figures yet.** Earlier experimental results concern v0.1
-  (commit `e046cd1`) and are not reproduced with this code: since v0.1 the
-  symbolic comparison has changed (bug fixes listed in `AUDIT.md` §6.4).
-- `AUDIT.md`, `PREREGISTRATION_EVAL.md` and the commit messages are in Italian.
+Version 0.2.1 was run once, on 2026-12-26, on a new held-out set built from
+public Hugging Face model cards. The plan, its dated amendments and the full
+results are in `PREREGISTRATION_EVAL.md` (in Italian). **The analysis is
+descriptive only: it does not show that one arm is better than another.**
+
+Correct answers with four labels, and Wilson 95% intervals:
+
+| Arm | In scope (n = 52) | Out of scope (n = 50) |
+|---|---|---|
+| Full pipeline | 43, 82.7% [70.3, 90.6] | 18, 36.0% [24.1, 49.9] |
+| Qwen2.5-7B asked directly | 36, 69.2% [55.7, 80.1] | 35, 70.0% [56.2, 80.9] |
+| Pipeline without the Qwen gate | 37, 71.2% [57.7, 81.7] | 18, 36.0% [24.1, 49.9] |
+| Symbolic comparison only | 35, 67.3% [53.8, 78.5] | 18, 36.0% [24.1, 49.9] |
+| Always `neutral` | 18, 34.6% [23.2, 48.2] | 16, 32.0% [20.8, 45.8] |
+
+"In scope" means claims with a numeric anchor the code supports; "out of scope"
+means other quantities (dates, durations, percentages, MB/GB).
+
+What these cases show:
+
+- **Conflicting evidence** is where the pipeline and Qwen alone differ most:
+  10/10 against 4/10. On plain contradictions both get 11/12, and on
+  entailments both get 12/12.
+- **Wrong subject is the main weakness.** When the evidence states the value for
+  a different subject, the pipeline answers correctly in 1 case out of 9 (Qwen
+  alone: 0/9). These are 8 of its 9 in-scope errors.
+- **Out of scope** the pipeline does little better than always answering
+  `neutral`; Qwen alone does better.
+
+Read the numbers with these limits:
+
+- 49 of the 52 in-scope claims are token counts, all from English model cards;
+  the other anchor kinds are too few to say anything, or absent.
+- Labels come from how the cases were built. They were checked by an LLM (1
+  disagreement and 6 malformed sentences out of 106, all kept), not by a human.
+- A first held-out set failed the quality check and was discarded before any arm
+  was run; the generator was then fixed and documents were added. This and the
+  other deviations from the original plan are declared in the amendments.
+- The conflicting evidence is synthetic, and claims from the same document or
+  author are not independent.
+
+Earlier experimental results concern v0.1 (commit `e046cd1`) and are not
+reproduced with this code. `AUDIT.md`, `PREREGISTRATION_EVAL.md` and the commit
+messages are in Italian.
 
 ## How it works
 
@@ -78,6 +114,8 @@ For each claim, the pipeline (`RAGVerifier`):
 - **Decimal token suffixes.** `K`, `M`, `B`, `T` are powers of ten: `128K tokens`
   is 128,000, so a claim of `128K tokens` against evidence of `131,072 tokens`
   is a contradiction.
+- **Subject mismatches are mostly missed.** In the evaluation, evidence about a
+  different subject was recognised as unrelated in 1 in-scope case out of 9.
 - **English only.** Polarity phrases, number words (`one` to `ten`), `out of`
   and the prompts are English. Symbolic anchors such as `7/10` or `72 KiB` are
   matched in any language, but non-English claims are untested.
