@@ -42,44 +42,34 @@ Ordine di lavoro, un commit per modifica coerente, ogni correzione con un test c
 4. **Pacchetto e riproducibilità. FATTO** (commit ec8c8d6, 9a8f8c8, 6280c90, fbda444): `pyproject.toml`, versione unica
    0.2.0 in `rag_verifier.__version__`, `revision` fissate in `rag_verifier/config.py`, README onesto (limiti: solo ancore,
    solo inglese; nessun numero attribuito a questo codice finché non è riprodotto).
-5. **Valutazione**: ablazione ranker / Qwen / simbolico e nuovo insieme di test mai visto (vedi regole sui risultati).
+5. **Valutazione. FATTO** (2026-12-26): ablazione ranker / Qwen / simbolico su un insieme nuovo; risultati in
+   `PREREGISTRATION_EVAL.md`, sezione "Risultati".
 
 Versioni: il tag `v0.1` (e046cd1) è lo snapshot a cui si riferiscono i risultati sperimentali; il tag `v0.2.0` (fbda444)
 marca il codice corretto. **Versione corrente del codice congelato: v0.2.1** (tag locale su 5eb1fe7, emendamento 8). I
 risultati sperimentali riguardano solo v0.1 e non sono riprodotti né con v0.2.0 né con v0.2.1.
 
-Comandi di test: `python -m pytest -q` è sicuro (430 test senza GPU; i 7 test `gpu` sono esclusi da `addopts`).
+Comandi di test: `python -m pytest -q` è sicuro (465 test senza GPU; i 7 test `gpu` sono esclusi da `addopts`).
 I test GPU (`-m gpu`) solo su richiesta di Orfeo, dopo aver controllato che il C1 non stia girando e che Ollama non occupi la VRAM.
 
-## Stato del lavoro (2026-10-21)
+## Stato del lavoro (2026-12-26)
 
-- **Compito 2, passi 1-4: fatti.**
-- **Passo 5: in corso.** `PREREGISTRATION_EVAL.md` con gli emendamenti 1-9 e il registro dei file dell'holdout.
-- **Fatti nel passo 5:** registro dei file dell'holdout (267db74); moduli di analisi ed esecuzione (7af0bc2, 3d6727b,
-  9c6d9ed, fe6832f); allocazione proporzionale agli strati (c5ffa47, emendamento 6); prova del prompt di Qwen diretto
-  sul pilota, 1 revisione su 3, prompt congelato a a4ba5b2 (emendamento 7); prova di A1, A3 e A4 sul pilota
-  (`dev_runs\pilot_rev1`); correzione del parser per i conteggi di token con suffisso K/M/B/T (b9a432e, v0.2.1,
-  emendamento 8); prova delle parafrasi con Mistral sul pilota (`dev_runs\pilot_para`), con il backend corretto in
-  337b5cf e il controllo sulla sequenza delle quantità in 046186a (emendamento 9).
-- **Attenzione:** gli item di `dev_runs\pilot` e `dev_runs\pilot_rev1` precedono la correzione c5ffa47 e non hanno
-  claim neutral nell'ambito; `dev_runs\pilot_c5ffa47` è rigenerato con c5ffa47. Le prove sul pilota sono state fatte
-  con v0.2.0, prima della correzione del parser.
-- **L'holdout è fissato ma nessun claim esiste.** Nessuno deve leggere o stampare i testi di `data\holdout`.
-- **Decisioni sul piano di `tools/run_eval.py`:** due caricamenti separati di Qwen per A1 e A2; `max_new_tokens` = 32
-  per A2; bootstrap a cluster per documento solo descrittivo; output grezzi di A2 salvati in `data\holdout\results\`.
-- **Passi che restano**, in ordine:
-  1. registro del congelamento (tag, seed, impronte);
-  2. generazione dell'holdout;
-  3. controllo a campione;
-  4. esecuzione;
-  5. analisi.
-- **Esecuzione dal tag congelato.** Le braccia si lanciano da `git checkout eval-freeze-1`, non da `main`: dopo il
-  congelamento `main` ha commit solo di documentazione (18550f5, 6c9bdc4) e `run_eval.py` registra HEAD nell'identità
-  del run.
-- **Bug `score-contradiction` rimandato (decisione di Orfeo, 2026-12-02).** Il filtro di relazione di Qwen scarta
-  l'evidenza che contraddice (falso `neutral`, test `xfail`). Non si corregge prima della valutazione: v0.2.1 si valuta
-  così com'è; la correzione (prompt congelati in `qwen_relation.py` o regola del filtro) diventa v0.3, con un nuovo
-  holdout.
+- **Compito 2: passi 1-5 fatti.** La valutazione preregistrata di v0.2.1 è conclusa ed è su `main`.
+- **Risultati** in `PREREGISTRATION_EVAL.md` (sezione "Risultati — 2026-12-26"), sintesi nel README. L'analisi è
+  **descrittiva** (emendamento 3): mai scrivere "A è migliore di B", e citare i numeri sempre con intervalli e limiti.
+- **Primo holdout** (`data\holdout`, `eval-freeze-1`): scartato al controllo di qualità, nessun braccio eseguito.
+- **Secondo holdout** (`data\holdout2`, 106 item, `eval-freeze-2`): eseguito una volta sola. **È visto**: ogni altra
+  analisi è post-holdout e non serve a misurare miglioramenti. L'unica rigenerazione ammessa è stata usata.
+- **`data\` resta vietata a Claude**: nessuno legge o stampa i testi degli holdout, i comandi che usano quella cartella li
+  lancia Orfeo e Claude riceve solo aggregati.
+- **Prossimo lavoro: v0.3**, da avviare solo su richiesta di Orfeo. Problemi noti:
+  1. soggetto diverso: se l'evidenza dà il valore per un altro soggetto, la pipeline dà una falsa conferma
+     (`entailment`) in 8 casi su 9 nell'ambito;
+  2. bug `score-contradiction` (test `xfail`): il filtro di relazione di Qwen scarta l'evidenza che contraddice e il
+     verdetto diventa un falso `neutral`. La decisione del 2026-12-02 lo rimandava a dopo la valutazione; l'holdout aveva
+     un solo claim con punteggio, quindi non lo misura.
+- **Per misurare la v0.3 serve un nuovo holdout**, con una nuova preregistrazione prima di generarlo. Lo sviluppo si fa
+  solo sui dati di development (`dev_docs\`, `dev_runs\`).
 
 ## Regole sui risultati (non negoziabili)
 
