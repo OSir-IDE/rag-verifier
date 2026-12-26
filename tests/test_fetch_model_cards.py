@@ -11,8 +11,12 @@ from tools.fetch_model_cards import (
     info_url,
     list_url,
     main,
+    merge,
+    organization_url,
+    ranking_url,
     readme_url,
     select,
+    select_authors,
 )
 
 
@@ -290,3 +294,79 @@ def test_cli_prints_aggregates_only(tmp_path, capsys):
     assert "documents: 1  download exclusions: 0" in output
     # Never the model card text.
     assert "8,192 tokens" not in output
+
+
+# ============================================================
+# AMENDMENT 12: NEW AUTHORS AND MERGE
+# ============================================================
+
+def _ranking(*models):
+
+    return _encode([{**info, "downloads": downloads} for info, downloads in models])
+
+
+def test_select_authors_applies_the_rule(tmp_path):
+
+    ranking = _ranking(
+        *[(_info(f"allenai/m{i}"), 990) for i in range(3)],                          # already used
+        *[(_info(f"tuner/m{i}", base="other/base"), 980) for i in range(3)],         # derived
+        *[(_info(f"person/m{i}"), 970) for i in range(3)],                           # not an organization
+        (_info("tiny/m0"), 960), (_info("tiny/m1"), 959),                            # too few models
+        *[(_info(f"closed/m{i}", license="other"), 950) for i in range(3)],
+        *[(_info(f"second/m{i}", base="second/base"), 900) for i in range(3)],
+        *[(_info(f"first/m{i}"), 940 - 100 * i) for i in range(3)],
+        *[(_info(f"third/m{i}"), 100) for i in range(3)],
+    )
+    client = FakeClient({
+        ranking_url("text-generation", "apache-2.0"): ranking,
+        ranking_url("text-generation", "mit"): _ranking((_info("first/m0"), 940)),  # listed twice, counted once
+        ranking_url("image-text-to-text", "apache-2.0"): b"[]",
+        ranking_url("image-text-to-text", "mit"): b"[]",
+        organization_url("person"): urllib.error.HTTPError("u", 404, "no", None, None),
+        organization_url("first"): b"{}",
+        organization_url("second"): b"{}",
+    })
+    path = tmp_path / "authors.json"
+
+    result = select_authors(client, path, count=2, now=NOW)
+
+    assert result["authors"] == ["first", "second"]
+    assert result["not_organizations"] == ["person"]
+    assert result["excluded_models"] == {
+        "author_already_used": 3, "derived_from_another_author": 3, "license": 3,
+    }
+    assert json.loads(path.read_text(encoding="utf-8")) == result
+
+    with pytest.raises(FileExistsError):
+        select_authors(client, path, count=2, now=NOW)
+
+
+def _downloaded(folder, author):
+
+    client = FakeClient(_responses(author, [(_info(f"{author}/m"), 5)]))
+    select(client, folder, authors=[author], now=NOW)
+    download(client, folder, today=TODAY)
+
+
+def test_merge_joins_folders_and_checks_hashes(tmp_path):
+
+    for author in ("acme", "beta"):
+        _downloaded(tmp_path / author, author)
+
+    entries = merge([tmp_path / "acme", tmp_path / "beta"], tmp_path / "all")
+
+    assert [d.doc_id for d in load_documents(tmp_path / "all")] == ["acme__m", "beta__m"]
+    assert len(entries) == 2
+
+    with pytest.raises(FileExistsError):
+        merge([tmp_path / "acme"], tmp_path / "all")
+
+    with pytest.raises(ValueError, match="duplicate"):
+        merge([tmp_path / "acme", tmp_path / "acme"], tmp_path / "twice")
+
+    (tmp_path / "beta" / "beta__m.md").write_bytes(b"changed")
+
+    with pytest.raises(ValueError, match="SHA-256"):
+        merge([tmp_path / "beta"], tmp_path / "bad")
+
+    assert not (tmp_path / "bad").exists()

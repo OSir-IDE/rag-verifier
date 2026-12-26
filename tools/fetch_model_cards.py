@@ -28,6 +28,18 @@ repository created on or after 2025-01-01; not a quantization or
 converted version (markers extended by amendment 5); not Qwen
 (author Qwen or a Qwen base model); not already in dev_docs.
 
+Extension (amendment 12), before select and after download:
+
+    python tools/fetch_model_cards.py authors --out tools/autori_aggiunti.json
+    python tools/fetch_model_cards.py merge   --sources data/holdout data/holdout_extra --out data/holdout2
+
+authors
+    Pick the new authors by rule, from repository metadata only:
+    see select_authors.
+
+merge
+    Copy the documents of several folders into a new one.
+
 Output on stdout is aggregate only: counts and reasons, never text.
 """
 
@@ -70,6 +82,18 @@ QUANTIZATION_MARKERS = (
 NAME_ONLY_QUANTIZATION_MARKERS = (
     "fp8", "fp4", "nvfp4", "int4", "int8", "w4a16", "w8a8", "onnx", "quantized",
 )
+
+# Amendment 12: authors already used, in the holdout or in dev_docs.
+DEV_AUTHORS = (
+    "vllm-project", "huggingface", "ibm-granite", "HuggingFaceTB", "deepseek-ai",
+)
+
+NEW_AUTHORS = 10
+MIN_MODELS_PER_AUTHOR = 3
+RANKING_SIZE = 1000
+# One ranking for every pair. A single ranking over all licences is
+# mostly made of excluded models and yielded 3 authors.
+RANKING_TASKS = ("text-generation", "image-text-to-text")
 
 CANDIDATES_NAME = "candidates.json"
 DOCUMENTS_NAME = "documents.json"
@@ -117,6 +141,21 @@ def list_url(author, endpoint=ENDPOINT):
 def info_url(repo_id, endpoint=ENDPOINT):
 
     return f"{endpoint}/api/models/{repo_id}"
+
+
+def ranking_url(task, license, size=RANKING_SIZE, endpoint=ENDPOINT):
+
+    query = urllib.parse.urlencode({
+        "pipeline_tag": task, "filter": f"license:{license}", "sort": "downloads", "direction": "-1",
+        "limit": str(size), "full": "true", "cardData": "true",
+    })
+
+    return f"{endpoint}/api/models?{query}"
+
+
+def organization_url(name, endpoint=ENDPOINT):
+
+    return f"{endpoint}/api/organizations/{name}/overview"
 
 
 def readme_url(repo_id, commit, endpoint=ENDPOINT):
@@ -209,6 +248,108 @@ def exclusion_reason(info, author, excluded_repos=()):
         return "no_commit"
 
     return None
+
+
+# ============================================================
+# AUTHORS (amendment 12)
+# ============================================================
+
+def _is_organization(client, name, endpoint):
+
+    try:
+        client.get(organization_url(name, endpoint))
+    except urllib.error.HTTPError as error:
+        if error.code == 404:
+            return False
+        raise
+
+    return True
+
+
+def select_authors(client, path, count=NEW_AUTHORS, min_models=MIN_MODELS_PER_AUTHOR,
+                   used=HOLDOUT_AUTHORS + DEV_AUTHORS, now=None, endpoint=ENDPOINT):
+
+    """
+    At most `count` authors, in order of downloads, from the rankings of
+    the most downloaded models (RANKING_TASKS x LICENSES) that: were not used before, are Hugging Face
+    organizations, and have at least `min_models` models in the rankings
+    that pass exclusion_reason and are not derived from a model of
+    another author. An author's position is that of its first such
+    model. Written once; refuses to overwrite.
+    """
+
+    path = Path(path)
+
+    if path.exists():
+        raise FileExistsError(f"{path} already exists: the ranking is read only once")
+
+    now = now or datetime.datetime.now(datetime.timezone.utc)
+    urls = [ranking_url(task, license, endpoint=endpoint) for task in RANKING_TASKS for license in LICENSES]
+    listed = {info["id"]: info for url in urls for info in _json(client, url)}
+    ranking = sorted(
+        listed.values(),
+        key=lambda m: (-int(m.get("downloads") or 0), m["id"]),
+    )
+    used = {name.lower() for name in used}
+    models = {}
+    reasons = Counter()
+
+    for info in ranking:
+
+        author = info["id"].split("/")[0]
+
+        if "/" not in info["id"] or author.lower() in used:
+            reasons["author_already_used"] += 1
+            continue
+
+        reason = exclusion_reason(info, author)
+
+        if reason is None and any(
+            base.split("/")[0].lower() != author.lower() for base in _base_models(info)
+        ):
+            reason = "derived_from_another_author"
+
+        if reason:
+            reasons[reason] += 1
+        else:
+            models.setdefault(author, []).append(info["id"])
+
+    chosen = []
+    not_organizations = []
+
+    for author, ids in models.items():
+
+        if len(chosen) >= count:
+            break
+
+        if len(ids) < min_models:
+            continue
+
+        if _is_organization(client, author, endpoint):
+            chosen.append(author)
+        else:
+            not_organizations.append(author)
+
+    result = {
+        "read_at": now.isoformat(timespec="seconds"),
+        "rule": {
+            "source": "PREREGISTRATION_EVAL.md, amendment 12",
+            "rankings": urls,
+            "models_in_ranking": len(ranking),
+            "authors": count,
+            "min_models_per_author": min_models,
+            "used_authors": sorted(used),
+        },
+        "authors": chosen,
+        "eligible_models": {author: models[author] for author in chosen},
+        "not_organizations": not_organizations,
+        "excluded_models": dict(sorted(reasons.items())),
+    }
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(result, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+    return result
 
 
 # ============================================================
@@ -368,6 +509,50 @@ def download(client, out_dir, today=None, endpoint=ENDPOINT):
 
 
 # ============================================================
+# MERGE (amendment 12)
+# ============================================================
+
+def merge(sources, out_dir):
+
+    """
+    Copy the documents of `sources` into a new folder, checking every
+    SHA-256. Returns the entries of the new documents.json.
+    """
+
+    out_dir = Path(out_dir)
+
+    if out_dir.exists():
+        raise FileExistsError(f"{out_dir} already exists")
+
+    entries = []
+    texts = {}
+
+    for source in map(Path, sources):
+        for entry in json.loads((source / DOCUMENTS_NAME).read_text(encoding="utf-8-sig")):
+
+            data = (source / entry["file"]).read_bytes()
+
+            if hashlib.sha256(data).hexdigest() != entry["sha256"].lower():
+                raise ValueError(f"SHA-256 mismatch: {entry['doc_id']}")
+
+            if entry["file"] in texts:
+                raise ValueError(f"duplicate document: {entry['doc_id']}")
+
+            texts[entry["file"]] = data
+            entries.append(entry)
+
+    out_dir.mkdir(parents=True)
+
+    for name, data in texts.items():
+        (out_dir / name).write_bytes(data)
+
+    (out_dir / DOCUMENTS_NAME).write_text(
+        json.dumps(entries, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+    return entries
+
+
+# ============================================================
 # CLI
 # ============================================================
 
@@ -386,8 +571,33 @@ def main(argv=None, client=None):
     download_parser = sub.add_parser("download", help="download texts and write documents.json")
     download_parser.add_argument("--out", required=True)
 
+    authors_parser = sub.add_parser("authors", help="pick new authors by rule (amendment 12)")
+    authors_parser.add_argument("--out", required=True)
+
+    merge_parser = sub.add_parser("merge", help="copy the documents of several folders into a new one")
+    merge_parser.add_argument("--sources", nargs="+", required=True)
+    merge_parser.add_argument("--out", required=True)
+
     args = parser.parse_args(argv)
     client = client or HttpClient()
+
+    if args.command == "authors":
+
+        result = select_authors(client, args.out)
+        print(f"read at: {result['read_at']}  models in ranking: {result['rule']['models_in_ranking']}")
+        print(f"excluded models: {result['excluded_models']}")
+
+        for author in result["authors"]:
+            print(f"  {author:<24} eligible models in ranking: {len(result['eligible_models'][author])}")
+
+        return 0
+
+    if args.command == "merge":
+
+        entries = merge(args.sources, args.out)
+        print(f"documents: {len(entries)}  organizations: {len({e['organization'] for e in entries})}")
+
+        return 0
 
     if args.command == "select":
 

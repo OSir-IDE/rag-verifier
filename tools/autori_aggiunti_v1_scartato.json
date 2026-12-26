@@ -1,0 +1,65 @@
+{
+  "read_at": "2026-12-26T12:36:12+00:00",
+  "rule": {
+    "source": "PREREGISTRATION_EVAL.md, amendment 12",
+    "ranking": "https://huggingface.co/api/models?pipeline_tag=text-generation&sort=downloads&direction=-1&limit=1000&full=true&cardData=true",
+    "models_in_ranking": 1000,
+    "authors": 10,
+    "min_models_per_author": 3,
+    "used_authors": [
+      "allenai",
+      "baidu",
+      "bytedance-seed",
+      "deepseek-ai",
+      "huggingface",
+      "huggingfacetb",
+      "ibm-granite",
+      "internlm",
+      "microsoft",
+      "minimaxai",
+      "mistralai",
+      "openai",
+      "vllm-project",
+      "xiaomimimo",
+      "zai-org"
+    ]
+  },
+  "authors": [
+    "ornith-ai",
+    "openbmb",
+    "llm-jp"
+  ],
+  "eligible_models": {
+    "ornith-ai": [
+      "ornith-ai/Ornith-1.0-35B",
+      "ornith-ai/Ornith-1.0-9B",
+      "ornith-ai/Ornith-1.5-9B",
+      "ornith-ai/Ornith-1.5-122B",
+      "ornith-ai/Ornith-1.5-35B-A3B",
+      "ornith-ai/Ornith-1.5-397B",
+      "ornith-ai/Ornith-1.0-397B"
+    ],
+    "openbmb": [
+      "openbmb/MiniCPM5-2B",
+      "openbmb/MiniCPM5-1B",
+      "openbmb/MiniCPM5-2B-DSpark",
+      "openbmb/MiniCPM-V-4.7-35B-A3B-DSpark",
+      "openbmb/MiniCPM5-15B-A2.5B",
+      "openbmb/MiniCPM-V-4.7-1B-DSpark"
+    ],
+    "llm-jp": [
+      "llm-jp/llm-jp-3-150m",
+      "llm-jp/llm-jp-4-8b-instruct",
+      "llm-jp/llm-jp-4.1-33b-thinking"
+    ]
+  },
+  "not_organizations": [],
+  "excluded_models": {
+    "author_already_used": 79,
+    "created_before_2025": 116,
+    "derived_from_another_author": 9,
+    "license": 336,
+    "quantized": 402,
+    "qwen_family": 32
+  }
+}
