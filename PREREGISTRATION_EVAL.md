@@ -747,3 +747,16 @@ cartella li lancia Orfeo, anche dove l'emendamento 11 li permetteva a Claude.
   - `documents.json`: `1CE6B3420AE07F547B137CC1E25F2EEB00810B9260AC17AC75D4504BB62B6165`
 - I testi dei documenti non sono nel repository: stanno in `data/`, esclusa da git. Il manifest con lo SHA-256 di
   ogni testo è `documents.json`.
+
+## Registro dei file dell'holdout — 2026-12-26 (emendamento 12)
+
+- **Documenti nuovi scaricati: 58**, nessuna esclusione al download, in `data/holdout_extra`.
+- **Per autore**: google 6, ornith-ai 6, openbmb 6, OpenGVLab 6, stepfun-ai 6, florence-community 4, PaddlePaddle 6,
+  GSAI-ML 6, llm-jp 6, dots-studio 6.
+- **Insieme completo: 112 documenti, 20 organizzazioni**, in `data/holdout2` (i 54 del 2026-10-21 più i 58 nuovi).
+- **Strumento**: `tools/fetch_model_cards.py` al commit 851b6ed; comandi lanciati da Orfeo.
+- **SHA-256 dei file**, registrati da Orfeo:
+  - `holdout_extra/candidates.json`: `C2EE1D7AECD9AC58BDEA90D6F78FA16A2082C770A5B809DDD6234D677E177FDE`
+  - `holdout_extra/documents.json`: `640B5DDD388E18A670F951AF73CA7F5771229E0D5DC6BE6E200D22D18DABD925`
+  - `holdout2/documents.json`: `3287B354F1B1092AF3CDB837C62E52B52E7A45005B33C5B522885FA437EE00CE`
+- Nessun claim del nuovo insieme esiste al momento di questa registrazione.
