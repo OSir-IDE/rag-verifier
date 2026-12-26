@@ -802,3 +802,27 @@ Il codice di uscita 1 con `SHORTFALL` è atteso: le quote sono un tetto (emendam
   - `holdout_extra/documents.json`: `640B5DDD388E18A670F951AF73CA7F5771229E0D5DC6BE6E200D22D18DABD925`
   - `holdout2/documents.json`: `3287B354F1B1092AF3CDB837C62E52B52E7A45005B33C5B522885FA437EE00CE`
 - Nessun claim del nuovo insieme esiste al momento di questa registrazione.
+
+## Registro della rigenerazione e del controllo di qualità — 2026-12-26
+
+Scritto **prima** di eseguire qualsiasi braccio.
+
+**Generazione** (emendamento 13, una sola, da `eval-freeze-2`, comando lanciato da Orfeo): 106 item, SHA-256 di
+`data/holdout2/gen/items.jsonl` `3170fc49fc26f498e2ab6076ef50d583e9f0bf33f4dbcbd8e3f9aca8dc2f7d86`.
+
+| Gruppo | entailment | contradiction | neutral_subject | neutral_slot | conflict | Totale |
+|---|---|---|---|---|---|---|
+| Nell'ambito | 12 | 12 | 9 | 9 | 10 | 52 |
+| Fuori ambito | 12 | 12 | 8 | 8 | 10 | 50 |
+| Polarità | 2 | 0 | 1 | 1 | 0 | 4 |
+
+Esclusioni automatiche: 86 `claim_markup`, 42 `claim_fragment`, 2 `claim_changelog`, 79 `operator_not_applicable`,
+2 `pool_too_small`.
+
+**Controllo di qualità** (Codex, `gpt-6.3-astra`, ragionamento `medium`, una sola sessione, istruzioni congelate):
+- nell'ambito: 0 disaccordi su 52;
+- tutti gli item: 1 disaccordo su 106 (fuori ambito), non rivisto e quindi contato come errore: 0,9%;
+- frasi mal formate: 6 su 106 (5,7%), riportate a parte.
+
+**Decisione.** Entrambe le percentuali sono entro il 10%: le quattro braccia si possono eseguire. Da qui in poi nessuna
+esclusione, nessuna rigenerazione e nessuna modifica (§7.3).
