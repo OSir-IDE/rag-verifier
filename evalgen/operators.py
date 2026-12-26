@@ -21,6 +21,7 @@ from .detector import (
     POLARITY_KIND,
     sentence_candidate,
 )
+from .quality import FINITE_VERBS
 
 
 # Fixed sets from §8.
@@ -62,6 +63,26 @@ SUBJECT_PATTERN = re.compile(
 )
 
 MAX_SUBJECT_WORDS = 8
+
+# A subject that was cut short or contains code or links.
+BROKEN_SUBJECT = re.compile(
+    r"[`<>@#\[\]()]|\b(?:a|an|the|and|or|of|in|on|at|to|for|from|by|with|as|that|which)$",
+    re.IGNORECASE,
+)
+
+# Past-tense verbs agree with any subject.
+PLURAL_VERBS = {"are", "were", "have"}
+SINGULAR_VERBS = {"is", "was"} | {verb for verb in SUBJECT_VERBS if verb.endswith("s") and verb != "is"}
+
+# "95%+", "at least 40%", "under 1GB": another value may be just as
+# true, so changing it does not give a contradiction. "up to" states
+# a maximum capacity and stays allowed.
+BOUND_BEFORE = re.compile(
+    r"(?:\b(?:at\s+least|at\s+most|more\s+than|less\s+than|fewer\s+than|over|under|above|below"
+    r"|exceeds?|exceeding|minimum\s+of)|[<>≤≥])[\s~*]*$",
+    re.IGNORECASE,
+)
+BOUND_AFTER = re.compile(r"\s*(?:\+|or\s+(?:more|less|higher|lower|fewer)\b)", re.IGNORECASE)
 
 _WORDS_BY_VALUE = {value: word for word, value in NUMBER_WORDS.items()}
 
@@ -193,6 +214,9 @@ def _scale(sentence, quantity, rng):
         new_shown = float(rendered.replace(",", ""))
         new_value = _clean(new_shown * unit)
 
+        if quantity.kind == "percent" and new_value > 100 >= quantity.value:
+            continue
+
         if new_value != quantity.value and new_value > 0:
             return "scale_factor", _replace(quantity.surface, start, end, rendered), new_value
 
@@ -217,10 +241,13 @@ def perturb_value(sentence, quantity, rng):
 
     """
     Contradiction operator: change the value of a numeric quantity,
-    keeping its format. None for dates and polarity.
+    keeping its format. None for dates, polarity and open bounds.
     """
 
     if quantity.kind not in VALUE_OPERATORS:
+        return None
+
+    if BOUND_BEFORE.search(sentence[:quantity.start]) or BOUND_AFTER.match(sentence, quantity.end):
         return None
 
     result = VALUE_OPERATORS[quantity.kind](sentence, quantity, rng)
@@ -299,7 +326,27 @@ def find_subject(sentence):
     if len(subject.split()) > MAX_SUBJECT_WORDS or any(ch.isdigit() for ch in subject):
         return None
 
+    if BROKEN_SUBJECT.search(subject) or FINITE_VERBS & set(subject.lower().split()):
+        return None
+
     return match.start("subject"), match.end("subject")
+
+
+def _agree(sentence, other):
+
+    """
+    False if the subject of `other` clearly has another number than
+    the verb of `sentence` ("The datasets used ..." with "is").
+    """
+
+    verb = SUBJECT_PATTERN.match(sentence).group("verb")
+    match = SUBJECT_PATTERN.match(other)
+    plural_noun = re.search(r"[^su\W]s$", match.group("subject")) is not None
+
+    if verb in SINGULAR_VERBS:
+        return match.group("verb") not in PLURAL_VERBS and not plural_noun
+
+    return not (verb in PLURAL_VERBS and match.group("verb") in SINGULAR_VERBS)
 
 
 def swap_subject(sentence, quantity, other_sentences, rng):
@@ -320,7 +367,7 @@ def swap_subject(sentence, quantity, other_sentences, rng):
     others = sorted({
         other[slice(*find_subject(other))]
         for other in other_sentences
-        if find_subject(other) is not None
+        if find_subject(other) is not None and _agree(sentence, other)
     })
     others = [other for other in others if other.lower() != subject.lower()]
 

@@ -28,6 +28,7 @@ from pathlib import Path
 from .detector import (
     IN_SCOPE_KINDS,
     POLARITY_KIND,
+    Candidate,
     detect,
     sentence_candidate,
 )
@@ -40,6 +41,7 @@ from .operators import (
     perturb_value,
     swap_subject,
 )
+from .quality import claim_problem, fills_slot, mentions_value
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -173,7 +175,9 @@ class _DocumentView:
         view = cls(document.doc_id, sentences)
 
         for sentence in sentences:
-            view.candidates.append(sentence_candidate(sentence))
+            candidate = sentence_candidate(sentence)
+            problem = claim_problem(sentence) if candidate.group else None
+            view.candidates.append(Candidate(None, None, problem) if problem else candidate)
             view.kinds.append({quantity.kind for quantity in detect(sentence)})
             span = find_subject(sentence)
             view.subjects.append(sentence[slice(*span)].lower() if span else None)
@@ -186,14 +190,28 @@ def _content_words(text):
     return {word for word in _WORDS.findall(text.lower()) if word not in _STOPWORDS}
 
 
-def _distractors(view, source, kind, stratum, banned_subjects, needed, rng):
+# Units and number suffixes say nothing about the topic.
+_UNIT_WORDS = frozenset("k m b t kib kb mb gb tb mib gib tib token tokens percent ms s".split())
+
+SAME_TOPIC_WORDS = 2
+
+
+def _same_topic(a, b):
+
+    return len((_content_words(a) & _content_words(b)) - _UNIT_WORDS) >= SAME_TOPIC_WORDS
+
+
+def _distractors(view, source, claim, stratum, banned_subjects, needed, rng):
 
     """
     Pick `needed` distractors from the same document.
 
-    Never: the source sentence; for neutral_slot, any sentence with a
-    quantity of the same kind; any sentence about a banned subject
-    that carries a quantity of the same kind.
+    Never: the source sentence; markup, changelog lines and
+    fragments (claim_problem); for neutral_slot, any sentence with a
+    quantity of the same kind or that may still give the removed
+    value; for contradiction, any sentence with the value of the
+    claim; any sentence with a quantity of the same kind about a
+    banned subject or, when a subject is unknown, on the same topic.
 
     neutral_slot prefers sentences on the same topic (word overlap);
     the other strata prefer same-kind sentences about another subject
@@ -201,18 +219,31 @@ def _distractors(view, source, kind, stratum, banned_subjects, needed, rng):
     """
 
     allowed = []
+    quantity = view.candidates[source].quantity
+    kind = quantity.kind
+    claimed = sentence_candidate(claim).quantity
 
     for index, sentence in enumerate(view.sentences):
 
         same_kind = kind in view.kinds[index]
 
-        if index == source:
+        if index == source or claim_problem(sentence) is not None:
             continue
 
-        if stratum == "neutral_slot" and same_kind:
+        if stratum == "neutral_slot" and (same_kind or fills_slot(sentence, quantity)):
+            continue
+
+        if stratum == "contradiction" and mentions_value(sentence, claimed):
             continue
 
         if same_kind and view.subjects[index] in banned_subjects:
+            continue
+
+        if (
+            same_kind
+            and None in (view.subjects[source], view.subjects[index])
+            and _same_topic(view.sentences[source], sentence)
+        ):
             continue
 
         allowed.append(index)
@@ -302,7 +333,7 @@ def _construct(view, source, stratum, group, config, rng):
         return None, "value_unchanged", None
 
     needed = config.pool_size - len(fixed)
-    chosen = _distractors(view, source, quantity.kind, stratum, banned, needed, rng)
+    chosen = _distractors(view, source, claim, stratum, banned, needed, rng)
 
     if chosen is None:
         return None, "pool_too_small", None
@@ -390,6 +421,12 @@ def generate(documents, config, paraphraser=None):
     operator_errors = Counter()
     produced = {group: Counter() for group in GROUPS + ("paraphrased",)}
     items = []
+
+    # Sentences with a usable quantity that cannot be a claim (§7.3).
+    for view in views:
+        exclusions.update(
+            candidate.reason for candidate in view.candidates if candidate.reason.startswith("claim_")
+        )
 
     def fill(group):
 

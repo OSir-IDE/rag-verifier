@@ -60,7 +60,7 @@ def test_value_operator_changes_value_and_keeps_kind(sentence, seed):
 @pytest.mark.parametrize(
     "sentence",
     [
-        "It can run inference on one image with under 1GB of GPU RAM.",
+        "It can run inference on one image with 1GB of GPU RAM.",
         "Latency was 35ms on average.",
         "The cache used 512KiB per shard.",
     ],

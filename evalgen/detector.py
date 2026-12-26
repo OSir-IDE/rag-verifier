@@ -154,7 +154,8 @@ PATTERNS = [
     (
         "score",
         re.compile(
-            rf"(?<![\w/.,]){_COUNT}\s*(?:/|out\s+of|of)\s*{_COUNT}(?![\w/,]|\.\d)",
+            # "4/8-bit" and "tp=4/8" are settings, not scores.
+            rf"(?<![\w/.,=]){_COUNT}\s*(?:/|out\s+of|of)\s*{_COUNT}(?![\w/,]|\.\d|[\s-]?bits?\b)",
             re.IGNORECASE,
         ),
         _score_value,

@@ -207,7 +207,11 @@ ABBREVIATIONS = {
 
 BULLET = re.compile(r"^\s*(?:[-*+•]|\d+[.)])\s+")
 
-BOUNDARY = re.compile(r"[.!?][\"')\]]?\s+(?=[\"'(\[]?[A-Z0-9])")
+# "**" and "_" around a sentence belong to it ("... inputs. **Replay** ...").
+BOUNDARY = re.compile(r"[.!?][\"')\]]?[*_]*\s+(?=[*_]*[\"'(\[]?[A-Z0-9])")
+
+# A line break tag at the end of a line is layout, not text.
+TRAILING_BR = re.compile(r"(?:<br\s*/?>\s*)+$", re.IGNORECASE)
 
 
 def _blocks(text):
@@ -246,7 +250,13 @@ def _blocks(text):
             flush()
             stripped = BULLET.sub("", line).strip()
 
-        current.append(stripped)
+        text_only = TRAILING_BR.sub("", stripped).strip()
+
+        if text_only:
+            current.append(text_only)
+
+        if text_only != stripped:
+            flush()
 
     flush()
 
