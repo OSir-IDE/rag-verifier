@@ -25,6 +25,8 @@ models = [
 ]
 dev = [
     "pytest>=9.1",
+    # imported by tests/test_packaging.py
+    "setuptools>=68",
 ]
 
 [tool.setuptools]

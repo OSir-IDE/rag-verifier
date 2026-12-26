@@ -1,5 +1,7 @@
 # rag_verifier
 
+[![tests](https://github.com/OSir-IDE/rag-verifier/actions/workflows/tests.yml/badge.svg)](https://github.com/OSir-IDE/rag-verifier/actions/workflows/tests.yml)
+
 Checks whether a claim is supported or contradicted by retrieved evidence, and
 labels the relation as `entailment`, `contradiction`, `neutral` or `conflict`.
 

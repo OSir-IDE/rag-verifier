@@ -1,5 +1,8 @@
 # Preregistrazione — valutazione di rag_verifier v0.2.0 (BOZZA)
 
+> **Nota del 2026-12-26 (aggiunta dopo la valutazione).** La valutazione è conclusa: gli emendamenti datati e i risultati
+> sono in fondo al documento. Il testo che segue, compreso lo "Stato", è quello originale e non è stato modificato.
+
 Stato: **bozza da approvare**. Diventa vincolante quando Orfeo la approva e viene committata; da quel momento ogni
 modifica è un emendamento datato in fondo al documento, con il motivo, e va fatta **prima** di generare l'insieme
 holdout. Nessun dato di questo insieme esiste ancora.
