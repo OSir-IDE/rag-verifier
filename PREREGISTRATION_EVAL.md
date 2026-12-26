@@ -580,6 +580,60 @@ si fanno dopo la generazione e prima di questi comandi.
 
     .venv\Scripts\python.exe tools\analyze_eval.py data\holdout\gen\items.jsonl --results data\holdout --documents data\holdout\documents.json --out data\holdout\analysis
 
+### Emendamento 11 — 2026-12-26 — DEVIAZIONE — controllo di qualità affidato a un LLM, alla cieca
+
+**Stato al momento dell'emendamento.** L'holdout è stato generato il 2026-10-22 con il codice di `eval-freeze-1`
+(98 item in totale, tutti gli strati). Nessun braccio è stato eseguito e nessun risultato esiste.
+
+**Deviazione.** Le regole in testa al documento chiedono di fare gli emendamenti prima di generare l'holdout. Questo è
+successivo alla generazione, ma precede ogni esecuzione, e va dichiarato con i risultati. Non cambia i dati, il sistema
+valutato, le braccia o l'analisi: cambia solo il controllo di qualità.
+
+**Motivo.** Il controllo a campione (§7.3) e quello delle parafrasi (§4.2, emendamento 9) erano assegnati a Orfeo.
+Orfeo ha deciso di affidarli a un LLM.
+
+**Chi controlla.** Un LLM che non sia Qwen (è il sistema valutato), né Mistral (ha scritto le parafrasi), né Claude
+(ha contribuito al generatore, e per §2 non legge `data/`). Scelta: **Codex**,
+modello `gpt-6.3-astra`, ragionamento `medium`, lo stesso della prova sul pilota.
+
+**Cosa controlla.** Tutti gli item, non solo un campione. Il campione estratto il 2026-10-22 non si usa.
+
+**Come.**
+1. `prepara.py` prepara un file **senza etichetta, strato, operatore e id originale**, in ordine casuale (seed 20261226).
+   Contiene il claim, le 5 evidenze e le definizioni delle quattro etichette.
+2. Per ogni claim non parafrasato l'LLM assegna un'etichetta e dice se la frase è sensata.
+3. Per ogni parafrasi confronta originale e parafrasi e dice se il significato è lo stesso, quantità e relazioni comprese.
+4. Le istruzioni (`tools/controllo_llm/ISTRUZIONI.md`) sono state provate sul pilota e sono congelate:
+   SHA-256 `91755fe968849ffac39ce3c4f79c1bfda440f626f9299be1ac40ff4df16eb4e1`.
+   Sull'holdout si fa una sola esecuzione, in una sessione nuova che vede solo la cartella dei casi.
+5. `confronta.py` confronta le risposte con le etichette di costruzione e stampa solo aggregati.
+
+**Disaccordi.** Li rivede Orfeo, uno per uno, e decide se l'etichetta di costruzione è sbagliata. Un disaccordo non
+rivisto conta come errore. Si riportano sia i disaccordi grezzi sia gli errori confermati.
+
+**Soglie.** Restano quelle già fissate, calcolate sugli errori confermati, con un'aggiunta più severa:
+- più del 10% di item non parafrasati con l'etichetta sbagliata: si corregge il generatore e si rigenera una sola volta (§7.3);
+- **aggiunta:** lo stesso vale se si supera il 10% nei soli item nell'ambito (`in_scope`), su cui si basa il test primario;
+- più del 10% di parafrasi con il senso cambiato: lo strato parafrasato resta solo qualitativo (emendamento 9).
+
+Le frasi mal formate con etichetta corretta si riportano a parte e non entrano nel 10%: il §7.3 riguarda le etichette.
+
+**Prova sul pilota** (`dev_runs/pilot_para2`, development, 2026-12-26). 82 claim: 77 accordi, 5 disaccordi, tutti
+confermati come errori di costruzione (6,1%), di cui 4 sui 22 item nell'ambito (18,2%); altre 3 frasi mal formate. 9 parafrasi: 3 con il senso cambiato. I giudizi
+sui disaccordi sono stati proposti da Claude e confermati da Orfeo. Difetti del generatore emersi:
+- `neutral_slot`: tolta la frase sorgente, nel pool può restare un'altra frase che dice la stessa cosa (2 casi);
+- frammenti senza soggetto, come `25B tokens`, usati come claim (2 casi);
+- percentuali con `+` moltiplicate oltre il 100%, che non contraddicono l'originale (1 caso).
+
+Il generatore **non** si corregge ora: è congelato. Se l'holdout supera il 10%, la rigenerazione prevista dal §7.3
+corregge questi difetti.
+
+**Limite da dichiarare con i risultati.** Le etichette sono state controllate da un LLM, con revisione umana dei soli
+disaccordi. Gli errori su cui l'LLM concorda con la costruzione non vengono scoperti.
+
+**Esecuzione.** I comandi delle braccia e dell'analisi (emendamento 10) può lanciarli Claude su richiesta di Orfeo, dal
+tag `eval-freeze-1`, leggendo solo gli aggregati. Nient'altro cambia.
+
 ## Registro dei file dell'holdout — 2026-10-21
 
 - **Documenti scaricati: 54**, nessuna esclusione al download.
