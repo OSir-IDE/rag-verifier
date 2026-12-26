@@ -735,6 +735,48 @@ quindi i claim non sono indipendenti.
 **Chi lancia i comandi.** Le impostazioni del progetto vietano a Claude di leggere `data/`: i comandi che usano quella
 cartella li lancia Orfeo, anche dove l'emendamento 11 li permetteva a Claude.
 
+### Emendamento 13 — 2026-12-26 — prova sul pilota e secondo registro del congelamento
+
+Tutto ciò che segue è congelato **prima** della rigenerazione. Nessun claim del nuovo insieme esiste al momento di questo
+emendamento.
+
+**Prova del generatore corretto sul pilota** (`dev_runs/pilot_em12`, development, 32 item, seed 1). Controllo di Codex
+(`gpt-6.3-astra`, ragionamento `medium`) con le istruzioni congelate dell'emendamento 11, in una sessione nuova:
+- nell'ambito 12 accordi su 12; fuori ambito 18 su 18; polarità 1 su 2;
+- nessuna frase mal formata;
+- l'unico disaccordo, valutato da Claude, è un errore di costruzione: "not working with X" non contraddice "working with
+  X". Corretto con un test (commit 226168f): "working" seguito da una preposizione non viene invertito. Gli altri 30 item
+  restano identici.
+
+È una prova ottimistica: le correzioni sono state messe a punto sugli stessi documenti, e 12 casi nell'ambito sono pochi.
+
+**Cosa è congelato.** Il commit che contiene questo emendamento, marcato dal tag locale `eval-freeze-2`.
+- Sistema valutato: `rag_verifier/` identico a v0.2.1. Revision dei modelli, prompt e regola di estrazione di A2:
+  quelli dell'emendamento 10.
+- Script di esecuzione e di analisi: identici a `eval-freeze-1`.
+- Documenti: `data/holdout2`, 112 model card (registro del 2026-12-26).
+- Seed: `20261227`. Parafrasi: nessuna (emendamento 12).
+
+**Generazione**, una sola:
+
+    .venv\Scripts\python.exe tools\generate_eval.py data\holdout2 --seed 20261227 --n-in-scope 150 --n-out-of-scope 50 --max-per-document 15 --n-paraphrase 0 --out data\holdout2\gen
+
+Il codice di uscita 1 con `SHORTFALL` è atteso: le quote sono un tetto (emendamento 3).
+
+**Controllo di qualità** (regole e soglie dell'emendamento 11), prima di qualsiasi braccio:
+
+    .venv\Scripts\python.exe tools\controllo_llm\prepara.py data\holdout2\gen\items.jsonl <cartella per Codex> data\holdout2\chiave_controllo_llm.json
+    .venv\Scripts\python.exe tools\controllo_llm\confronta.py data\holdout2\gen\items.jsonl <cartella per Codex> data\holdout2\chiave_controllo_llm.json data\holdout2\disaccordi_controllo_llm.csv
+
+**Braccia**, solo se il controllo è entro le soglie, da `git checkout eval-freeze-2`:
+
+    .venv\Scripts\python.exe tools\run_eval.py data\holdout2\gen\items.jsonl --out data\holdout2 --arms A3 A4
+    .venv\Scripts\python.exe tools\run_eval.py data\holdout2\gen\items.jsonl --out data\holdout2 --arms A1 A2 --gpu-ok
+
+**Analisi:**
+
+    .venv\Scripts\python.exe tools\analyze_eval.py data\holdout2\gen\items.jsonl --results data\holdout2 --documents data\holdout2\documents.json --out data\holdout2\analysis
+
 ## Registro dei file dell'holdout — 2026-10-21
 
 - **Documenti scaricati: 54**, nessuna esclusione al download.
