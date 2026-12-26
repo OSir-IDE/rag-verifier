@@ -11,7 +11,7 @@ import pytest
 from evalgen.build import GenerationConfig, _DocumentView, _construct, default_quotas, generate
 from evalgen.detector import detect, sentence_candidate
 from evalgen.documents import Document, split_sentences
-from evalgen.operators import find_subject, perturb_value, swap_subject
+from evalgen.operators import find_subject, perturb_polarity, perturb_value, swap_subject
 
 
 FILLER = [
@@ -197,6 +197,16 @@ def test_open_bounds_are_not_perturbed(sentence):
 def test_maximum_capacity_is_still_perturbed():
 
     assert None not in _perturbed("The model supports up to 128k tokens.")
+
+
+def test_working_with_is_not_a_status():
+
+    # "not working with X" does not contradict "working with X".
+    activity = "These steps are needed when working with quantization."
+    status = "The parser is working."
+
+    assert perturb_polarity(activity, sentence_candidate(activity).quantity, None) is None
+    assert perturb_polarity(status, sentence_candidate(status).quantity, None) is not None
 
 
 # ============================================================

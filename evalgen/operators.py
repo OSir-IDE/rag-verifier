@@ -62,6 +62,9 @@ SUBJECT_PATTERN = re.compile(
     r"^(?P<subject>[A-Z][^,;:]*?)\s+(?P<verb>" + "|".join(SUBJECT_VERBS) + r")\b"
 )
 
+# "working with X" is an activity, not a status.
+ACTIVITY_AFTER = re.compile(r"\s+(?:with|on|in|at|as|to|towards?|for|together)\b", re.IGNORECASE)
+
 MAX_SUBJECT_WORDS = 8
 
 # A subject that was cut short or contains code or links.
@@ -291,6 +294,9 @@ def perturb_polarity(sentence, quantity, rng):
     replacement = POLARITY_SWAPS.get(quantity.surface.lower())
 
     if replacement is None:
+        return None
+
+    if quantity.surface.lower().endswith("working") and ACTIVITY_AFTER.match(sentence, quantity.end):
         return None
 
     if quantity.surface[0].isupper():
