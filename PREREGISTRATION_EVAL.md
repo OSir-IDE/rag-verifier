@@ -634,6 +634,107 @@ disaccordi. Gli errori su cui l'LLM concorda con la costruzione non vengono scop
 **Esecuzione.** I comandi delle braccia e dell'analisi (emendamento 10) può lanciarli Claude su richiesta di Orfeo, dal
 tag `eval-freeze-1`, leggendo solo gli aggregati. Nient'altro cambia.
 
+### Emendamento 12 — 2026-12-26 — esito del controllo di qualità, correzione del generatore e rigenerazione
+
+**Stato al momento dell'emendamento.** Nessun braccio è stato eseguito e nessun risultato esiste.
+
+**Esito del controllo sul primo holdout** (emendamento 11; 98 item, generati il 2026-10-22).
+
+| Gruppo | Disaccordi | Errori contati | Soglia 10% |
+|---|---|---|---|
+| Tutti gli item non parafrasati | 7 su 86 | 8,1% | entro |
+| Solo nell'ambito (`in_scope`) | 4 su 39 | 10,3% | **superata** |
+| Parafrasi | 6 su 12 | 50,0% | **superata** |
+
+- Frasi mal formate: 31 su 86 (36%), riportate a parte.
+- **Nessun disaccordo è stato rivisto.** Orfeo ha scelto di non rivederli, dopo aver visto i totali; per l'emendamento 11
+  contano quindi tutti come errori. Il 10,3% è un limite superiore degli errori segnalati, non un tasso di errori
+  confermati: con un solo disaccordo respinto la soglia non sarebbe stata superata.
+
+**Conseguenza.** Il primo holdout non si usa. Si applica il §7.3: si corregge il generatore e si rigenera **una sola
+volta**, con un seed nuovo. Se anche il nuovo insieme supera una soglia sulle etichette, l'holdout non si esegue e si
+riporta il motivo.
+
+**Su quali dati sono fatte le correzioni.** Solo sui documenti di development (`dev_docs/`). Dell'holdout si conoscono
+soltanto i totali qui sopra: nessun testo e nessun disaccordo è stato usato.
+
+**Correzioni del generatore** (commit 53a70c4).
+
+*Difetti osservati sul pilota:*
+1. Frammenti senza verbo o senza soggetto, codice HTML e voci di changelog non diventano claim né evidenze. Le righe
+   "Nome: valore" restano ammesse. Le esclusioni si contano nel manifest (`claim_fragment`, `claim_markup`,
+   `claim_changelog`).
+2. `neutral_slot`: si tolgono dal pool le frasi che contengono lo stesso valore in un altro formato (8192, 8K, "five
+   trillion") e, per i token, le frasi con un numero accanto a "token" o "context length".
+3. Percentuali: il valore modificato non supera 100 se l'originale non lo superava.
+4. Limiti aperti ("95%+", "at least 40%", "under 1GB"): il valore non si modifica, perché quello nuovo può essere
+   ugualmente vero. "up to" resta ammesso.
+5. Soggetto sbagliato: si scartano soggetti troncati, con codice o con un verbo, e quelli che non concordano nel numero.
+6. "4/8-bit" e "tp=4/8" non sono punteggi; il `<br>` a fine riga si toglie; il testo in grassetto può iniziare una frase.
+
+*Precauzioni aggiunte, non legate a un errore osservato:*
+
+7. `contradiction`: si tolgono dal pool le frasi che contengono il valore del claim.
+8. Se il soggetto di una frase non è riconosciuto, un'altra frase con lo stesso tipo di quantità e almeno due parole di
+   contenuto in comune non può fare da distrattore. Riduce i negativi difficili.
+
+**Limite.** Sono regole lessicali: riducono questi difetti, non li escludono. Sono state messe a punto sul pilota, quindi
+la qualità osservata lì è ottimistica.
+
+**Effetto sul pilota** (21 documenti, senza parafrasi): i claim nell'ambito passano da 22 a 12, quelli fuori ambito da 39
+a 18, la polarità da 21 a 2.
+
+**Parafrasi.** Lo strato non si rigenera: metà delle parafrasi ha il senso cambiato secondo il controllo, e sotto 20 casi
+resterebbe comunque solo un'osservazione qualitativa (emendamento 3). Si riporta l'esito della tabella.
+
+**Documenti — DEVIAZIONE.** Ai 54 documenti già scaricati si aggiungono model card di **10 nuovi autori**. L'estensione
+unica del §4.4 era già consumata (emendamento 2): questa è una seconda estensione, decisa da Orfeo dopo aver visto i
+totali del controllo e il calo sul pilota, e va dichiarata con i risultati. Motivo: con i soli 54 documenti si attendono
+circa 21 claim nell'ambito (39 × 12/22); con i nuovi circa 40. Sono stime grezze e il numero ottenuto si accetta com'è.
+
+*Come sono scelti gli autori* (`tools/fetch_model_cards.py authors`, commit 851b6ed;
+solo metadati pubblici, nessun testo letto):
+1. si prendono i 1000 modelli più scaricati per ogni combinazione di `text-generation` / `image-text-to-text` e licenza
+   `apache-2.0` / `mit`;
+2. si tengono i modelli che rispettano l'emendamento 2 (con i marcatori dell'emendamento 5) e che, secondo i metadati,
+   non derivano da un modello di un altro autore;
+3. si escludono gli autori già usati nell'holdout o in `dev_docs/` e chi non è un'organizzazione;
+4. si tengono gli autori con almeno 3 modelli idonei e si prendono i primi 10 in ordine di download.
+
+Elenco, letto il 2026-12-26: `google`, `ornith-ai`, `openbmb`, `OpenGVLab`, `stepfun-ai`, `florence-community`,
+`PaddlePaddle`, `GSAI-ML`, `llm-jp`, `dots-studio`.
+File `tools/autori_aggiunti.json`, SHA-256 (a capo LF) `9530616deb78340d3a3261e47452ebc5beb30e9fb107754febdf09ba03610dec`.
+
+*Prima esecuzione scartata.* Con una sola classifica di 1000 modelli di testo, senza filtro sulla licenza, la regola dava
+3 autori (`ornith-ai`, `openbmb`, `llm-jp`), tutti presenti anche nell'elenco finale. Si è allargata la classifica, non i
+criteri. Resta agli atti in `tools/autori_aggiunti_v1_scartato.json`.
+
+*Modelli per autore:* la regola dell'emendamento 2, al massimo 6 per autore in ordine di download.
+
+*Limiti.* `PaddlePaddle` è un progetto di Baidu, e `baidu` è già tra gli autori. L'esclusione della famiglia Qwen si basa
+sui metadati: un modello che usa Qwen senza dichiararlo può restare. Le model card dello stesso autore si somigliano,
+quindi i claim non sono indipendenti.
+
+**Controllo di qualità.** Lo stesso dell'emendamento 11, con le stesse istruzioni, in una sessione nuova di Codex.
+
+**Cosa non cambia.** Il sistema valutato (`rag_verifier` v0.2.1), le quattro braccia, i prompt, l'analisi **descrittiva**
+(emendamento 3) e le soglie.
+
+**Ordine delle operazioni.**
+1. Commit di questo emendamento, prima di scaricare qualsiasi testo nuovo.
+2. Orfeo scarica i nuovi documenti e li unisce ai 54 (`select`, `download`, `merge`), senza guardare i testi.
+3. Si registrano qui il numero di documenti e lo SHA-256 dei file, e si crea il tag `eval-freeze-2`. `eval-freeze-1` resta
+   come storia; le braccia e l'analisi si lanciano da `eval-freeze-2`.
+4. Generazione, una sola, con seed `20261227`:
+
+       .venv\Scripts\python.exe tools\generate_eval.py data\holdout2 --seed 20261227 --n-in-scope 150 --n-out-of-scope 50 --max-per-document 15 --n-paraphrase 0 --out data\holdout2\gen
+
+5. Controllo di qualità, poi braccia e analisi con i comandi dell'emendamento 10 e `data\holdout2` al posto di
+   `data\holdout`.
+
+**Chi lancia i comandi.** Le impostazioni del progetto vietano a Claude di leggere `data/`: i comandi che usano quella
+cartella li lancia Orfeo, anche dove l'emendamento 11 li permetteva a Claude.
+
 ## Registro dei file dell'holdout — 2026-10-21
 
 - **Documenti scaricati: 54**, nessuna esclusione al download.
